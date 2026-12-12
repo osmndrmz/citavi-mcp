@@ -1,0 +1,31 @@
+name: Report a bug
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you (or Claude) do, and what was the result?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: output
+    attributes:
+      label: Error message / warnings
+      description: The response from Claude or the content of %APPDATA%\citavi-mcp\bridge.log (last lines).
+      render: text
+  - type: input
+    id: citavi
+    attributes:
+      label: Citavi version
+      placeholder: e.g. 6.19 (Help > About Citavi)
+  - type: dropdown
+    id: part
+    attributes:
+      label: Affected part
+      options: [Don't know, Bridge add-on (Citavi), MCP server, Installation]

@@ -1,0 +1,21 @@
+name: Request a feature
+description: An idea for a new capability or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to achieve?
+      description: Describe the task the way you would do it by clicking in Citavi.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: How would you ask Claude to do it?
+      placeholder: '"Create a summary for every reference in category X ..."'
+  - type: textarea
+    id: notes
+    attributes:
+      label: Further notes
