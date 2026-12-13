@@ -1,0 +1,45 @@
+name: Bug report
+description: Something didn't work as expected
+title: "[bug] "
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you try, and what failed instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Opened Citavi with project ...
+        2. Triggered action in Claude Desktop / Claude Code / Codex / ...
+        3. Observed error ...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Citavi add-on (CitaviMcp.AddOn)
+        - Stdio shim (citavi-mcp.exe)
+        - Tools > Citavi MCP menu / AI client setup
+        - Install script / IT bundle / Macro package
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Citavi & add-on version
+      placeholder: "Citavi 6.20.1 / Add-on 0.5.0 / Windows 11 / Claude Desktop ..."
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: Output from `%APPDATA%\citavi-mcp\citavi-mcp.log`. Please do not include your bearer token from `config.json`.
+      render: text

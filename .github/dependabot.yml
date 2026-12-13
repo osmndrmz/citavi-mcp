@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: nuget
+    directory: /addon/tests/CitaviMcp.AddOn.Tests
+    schedule:
+      interval: monthly
+  - package-ecosystem: nuget
+    directory: /addon/src/CitaviMcp.AddOn
+    schedule:
+      interval: monthly
+  - package-ecosystem: nuget
+    directory: /addon/src/CitaviMcp.Stdio
+    schedule:
+      interval: monthly

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: Build & C# unit tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Check project version consistency
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-version.ps1
+
+      - name: Build Citavi stubs
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File addon/ci-stubs/build-stubs.ps1 -OutDir addon/ci-stubs/out
+
+      - name: Build CitaviMcp.AddOn
+        shell: pwsh
+        run: dotnet build addon/src/CitaviMcp.AddOn -c Release -p:CitaviDir="${{ github.workspace }}\addon\ci-stubs\out" --nologo
+
+      - name: Build CitaviMcp.Stdio
+        shell: pwsh
+        run: dotnet build addon/src/CitaviMcp.Stdio -c Release --nologo
+
+      - name: Run C# unit tests
+        shell: pwsh
+        run: dotnet run --project addon/tests/CitaviMcp.AddOn.Tests -c Release -p:CitaviDir="${{ github.workspace }}\addon\ci-stubs\out" --nologo
+
+  addon-stub-linux:
+    name: Stub compile check (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Citavi stubs
+        run: bash addon/ci-stubs/build-stubs.sh addon/ci-stubs/out
+
+      - name: Build CitaviMcp.AddOn against stubs
+        run: dotnet build addon/src/CitaviMcp.AddOn -c Release -p:CitaviDir="${{ github.workspace }}/addon/ci-stubs/out" --nologo
+
+      - name: Build CitaviMcp.Stdio
+        run: dotnet build addon/src/CitaviMcp.Stdio -c Release --nologo

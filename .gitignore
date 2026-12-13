@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+addon/out/
+addon/ci-stubs/bin-stub/
+addon/ci-stubs/out/
+*.user
+.vs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local secrets / config
+config.json
+citavi-mcp.log
+.env
+
+# Unedited screenshots (may contain local names)
+docs/macro-guide/raw/
