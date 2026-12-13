@@ -37,66 +37,60 @@ namespace CitaviMcp.AddOn.Handlers
         private static void RegisterPdfText(RpcDispatcher d)
         {
             d.Read("pdf.text",
-                "Text of a reference's PDF page by page, with the printed page label where the PDF defines one. " +
-                "params: referenceId | locationId, fromPage=1, toPage=0 (= last), maxChars=300000",
+                "Text of a reference's PDF page by page (from a matching fulltext sidecar if present, otherwise the PDF's text layer). " +
+                "params: referenceId | locationId, fromPage=1, toPage=0 (= last), maxChars=300000, ignoreSidecar=false",
                 (ctx, p) =>
                 {
                     var info = PdfHandlers.ResolvePdf(ctx, P.Str(p, "referenceId"), P.Str(p, "locationId"));
                     var from = Math.Max(1, P.Int(p, "fromPage", 1));
                     var to = P.Int(p, "toPage", 0);
                     var maxChars = P.Int(p, "maxChars", 300000);
+                    var ignoreSidecar = P.Bool(p, "ignoreSidecar", false);
+                    var descriptor = ignoreSidecar ? null : FulltextBridge.CaptureDescriptor(ctx, info, out var projectPdfs);
+                    IReadOnlyList<Fulltext.PdfSourceDescriptor> capturedPdfs = ignoreSidecar ? null : FulltextBridge.CaptureProjectPdfs(ctx);
                     return new Continuation(() =>
                     {
-                        var path = PdfHandlers.EnsureLocalPublic(ctx, info);
-                        return ExtractText(path, from, to, maxChars, info.FileName);
+                        if (ignoreSidecar)
+                        {
+                            var path = PdfHandlers.EnsureLocalPublic(ctx, info);
+                            var extracted = PdfTronExtractor.Instance.Extract(path, from, to, maxChars);
+                            return new
+                            {
+                                fileName = info.FileName,
+                                pageCount = extracted.PageCount,
+                                truncated = extracted.Truncated,
+                                textSource = Fulltext.TextSource.Pdf,
+                                sidecarPath = (string)null,
+                                sidecarDiagnostics = new List<object>(),
+                                pages = extracted.Pages.Select(pg => new { page = pg.Page, label = pg.Label, text = pg.Text }).ToList(),
+                            };
+                        }
+
+                        var res = FulltextBridge.ResolvePages(ctx, info, descriptor, capturedPdfs, from, to, maxChars);
+                        return new
+                        {
+                            fileName = res.FileName,
+                            pageCount = res.PageCount,
+                            truncated = res.Truncated,
+                            textSource = res.TextSource,
+                            sidecarPath = res.SidecarPath,
+                            sidecarDiagnostics = FulltextBridge.DiagnosticsToJson(res.SidecarDiagnostics),
+                            pages = res.Pages.Select(pg => new { page = pg.Page, label = pg.Label, text = pg.Text }).ToList(),
+                        };
                     });
                 });
         }
 
         internal static object ExtractText(string path, int from, int to, int maxChars, string fileName)
         {
-            var docType = Cv.FindType("pdftron.PDF.PDFDoc")
-                          ?? throw new BridgeException("pdf_engine_not_loaded", "Citavi's PDF component is not loaded yet. Open any PDF once in Citavi's preview, then retry.", 409);
-            var extractorType = Cv.RequireType("pdftron.PDF.TextExtractor");
-            var doc = Activator.CreateInstance(docType, path);
-            var pages = new List<object>();
-            var total = 0;
-            var truncated = false;
-            try
+            var res = PdfTronExtractor.Instance.Extract(path, from, to, maxChars);
+            return new
             {
-                Cv.Call(doc, "InitSecurityHandler");
-                var count = (int)Cv.Call(doc, "GetPageCount");
-                var last = to <= 0 || to > count ? count : to;
-                for (var i = from; i <= last; i++)
-                {
-                    var page = Cv.Call(doc, "GetPage", i);
-                    var te = Activator.CreateInstance(extractorType);
-                    string text;
-                    try
-                    {
-                        Cv.Call(te, "Begin", page);
-                        text = (string)Cv.Call(te, "GetAsText");
-                    }
-                    finally { (te as IDisposable)?.Dispose(); }
-
-                    string label = null;
-                    try
-                    {
-                        var pl = Cv.Call(doc, "GetPageLabel", i);
-                        if (pl != null && (bool)Cv.Call(pl, "IsValid")) label = Cv.NullIfEmpty((string)Cv.Call(pl, "GetLabelTitle", i));
-                    }
-                    catch { /* no page labels */ }
-
-                    if (total + text.Length > maxChars) { truncated = true; break; }
-                    total += text.Length;
-                    pages.Add(new { page = i, label, text });
-                }
-                return new { fileName, pageCount = count, truncated, pages };
-            }
-            finally
-            {
-                try { Cv.Call(doc, "Close"); } catch { /* ignore */ }
-            }
+                fileName,
+                pageCount = res.PageCount,
+                truncated = res.Truncated,
+                pages = res.Pages.Select(pg => new { page = pg.Page, label = pg.Label, text = pg.Text }).ToList(),
+            };
         }
 
         // ---- Reference links (Querverweise) ---------------------------------------------------

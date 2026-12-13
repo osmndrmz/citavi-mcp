@@ -49,6 +49,7 @@ namespace CitaviMcp.AddOn
             Handlers.OrganizeHandlers.Register(this);
             Handlers.MoreHandlers.Register(this);
             Handlers.WordHandlers.Register(this);
+            Handlers.IndexHandlers.Register(this);
         }
 
         internal void Read(string name, string help, RpcHandler handler) => _methods[name] = (handler, false, help);

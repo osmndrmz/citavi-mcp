@@ -31,6 +31,10 @@ $exeSrc = Resolve-PackageFile "citavi-mcp.exe" @(
     (Join-Path $PSScriptRoot "citavi-mcp.exe"),
     (Join-Path $repo "addon\out\citavi-mcp.exe")
 )
+$indexSrc = Resolve-PackageFile "citavi-index.exe" @(
+    (Join-Path $PSScriptRoot "citavi-index.exe"),
+    (Join-Path $repo "addon\out\citavi-index.exe")
+)
 $macroSrc = Resolve-PackageFile "StartCitaviMcp.cs" @(
     (Join-Path $PSScriptRoot "StartCitaviMcp.cs"),
     (Join-Path $repo "addon\macro\StartCitaviMcp.cs")
@@ -38,15 +42,18 @@ $macroSrc = Resolve-PackageFile "StartCitaviMcp.cs" @(
 
 $dllDst = Join-Path $targetDir "CitaviMcp.AddOn.dll"
 $exeDst = Join-Path $targetDir "citavi-mcp.exe"
+$indexDst = Join-Path $targetDir "citavi-index.exe"
 $macroDst = Join-Path $targetDir "StartCitaviMcp.cs"
 
 Copy-Item -LiteralPath $dllSrc -Destination $dllDst -Force
 Copy-Item -LiteralPath $exeSrc -Destination $exeDst -Force
+Copy-Item -LiteralPath $indexSrc -Destination $indexDst -Force
 Copy-Item -LiteralPath $macroSrc -Destination $macroDst -Force
 
 Write-Host "Installed macro files into $targetDir"
 Write-Host "  - $dllDst"
 Write-Host "  - $exeDst"
+Write-Host "  - $indexDst"
 Write-Host "  - $macroDst"
 
 function Find-ClaudeDesktopConfig {

@@ -54,6 +54,7 @@ namespace CitaviMcp.AddOn
         public void Stop()
         {
             try { _listener?.Stop(); } catch { /* ignore */ }
+            IndexProcessClient.TryShutdown(_config);
         }
 
         private void Loop()

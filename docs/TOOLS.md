@@ -1,4 +1,4 @@
-# MCP Tools Reference (84 Tools)
+# MCP Tools Reference (89 Tools)
 
 > Generated directly from `CitaviMcp.AddOn.dll` via [`scripts/generate-tools-doc.ps1`](../scripts/generate-tools-doc.ps1). Re-run after adding or modifying any tool.
 
@@ -20,6 +20,7 @@
 - [Keywords & Groups (8)](#keywords--groups-8)
 - [Knowledge Items & Thoughts (6)](#knowledge-items--thoughts-6)
 - [PDFs, Citability & Attachments (7)](#pdfs-citability--attachments-7)
+- [Fulltext Search & Index (5)](#fulltext-search--index-5)
 - [Word & Word Documents (9)](#word--word-documents-9)
 - [Tasks (4)](#tasks-4)
 - [Knowledge Organizer (3)](#knowledge-organizer-3)
@@ -488,6 +489,7 @@ Without page_range, the printed page number of the passage is entered.
 | `pdf_page` | `integer` | No | — | Page in the PDF (PDF page number) to narrow the search |
 | `groups` | `string[]` | No | — | — |
 | `citability_override` | `string` | No | — | Only with the user's explicit approval: reason why a passage flagged as not citable is created anyway. Otherwise leave empty. |
+| `if_highlight_fails` | `string` | No | `abort` | When highlight_in_pdf=true and the text is not found in the PDF text layer (common on scans with a sidecar): abort (default, creates nothing) or create_without (creates the item with the sidecar's page range and a warning). Allowed: `abort` \| `create_without`. |
 
 ### `citavi_update_knowledge_item`
 
@@ -549,7 +551,7 @@ Creates a thought (your own idea without a source).
 
 **Mode:** `Read-only`
 
-Text of a reference's PDF, page by page (PDF page, printed page number if stored in the PDF). For reading a source completely once (workflow in docs/CITATION-RULES.md).
+Text of a reference's PDF, page by page (from a matching fulltext sidecar if present, otherwise the PDF's text layer), including textSource and printed page number. For reading a source completely once (workflow in docs/CITATION-RULES.md).
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -561,7 +563,7 @@ Text of a reference's PDF, page by page (PDF page, printed page number if stored
 
 **Mode:** `Read-only`
 
-Checks a passage against the citation rules: main text instead of abstract/front matter/bibliography, and the source's own statement instead of a sentence backed by another source. Returns the sentence, citations found (trail to the primary source) and the printed page number.
+Checks a passage against the citation rules (using the fulltext sidecar if present, else the PDF text layer): main text instead of abstract/front matter/bibliography, and the source's own statement instead of a sentence backed by another source. Returns the sentence, citations found (trail to the primary source), printed page number, and textSource.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -573,7 +575,7 @@ Checks a passage against the citation rules: main text instead of abstract/front
 
 **Mode:** `Read-only`
 
-Searches text in a reference's PDF and returns pages and hits (changes nothing).
+Searches text in a reference's PDF (or matching fulltext sidecar) and returns pages, hits, and textSource (changes nothing).
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -654,6 +656,75 @@ Result per file: downloaded, copied, already_there or not_available (with a note
 | `overwrite` | `boolean` | No | `false` | — |
 | `timeout_seconds` | `integer` | No | `300` | Range: 10..3600. |
 | `limit` | `integer` | No | `200` | Range: 1..1000. |
+
+---
+
+## Fulltext Search & Index (5)
+
+### `citavi_search_fulltext`
+
+**Mode:** `Read-only`
+
+Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. For multilingual projects, supply query translations in queries[] (e.g. English, Turkish, Arabic). Quote Arabic and Turkish passages in their original language first and mark translations as such. Returns hits with page provenance, secondaryClaim warning, and a coverage summary.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `query` | `string` | No | — | Search query |
+| `queries` | `string[]` | No | — | Optional query variants or translations across the project's languages |
+| `reference_ids` | `string[]` | No | — | — |
+| `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `keywords` | `string[]` | No | — | — |
+| `language` | `string` | No | — | Filter by detected language (en, tr, ar, de) |
+| `source_types` | `string[]` | No | — | Filter by sourceType: page, knowledge, abstract, note |
+| `sections` | `string[]` | No | — | Sections to include (default: main, knowledge, abstract; add references or appendix if needed) |
+| `limit` | `integer` | No | `10` | Range: 1..50. |
+| `per_reference_limit` | `integer` | No | `0` | Max hits per reference (0 = unlimited) Range: 0..20. |
+| `context` | `integer` | No | `0` | Neighbouring chunks before and after each hit Range: 0..3. |
+
+### `citavi_get_passage`
+
+**Mode:** `Read-only`
+
+Returns the full exact text of an indexed chunk by chunk_id plus neighbouring context chunks.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `chunk_id` | `string` | Yes | — | — |
+| `window` | `integer` | No | `1` | Number of neighbouring chunks before and after Range: 0..5. |
+
+### `citavi_index_build`
+
+**Mode:** `Read-only`
+
+Builds or incrementally updates the local fulltext search index for the active Citavi project.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `force` | `boolean` | No | `false` | True = rebuild all references even if unchanged |
+| `reference_ids` | `string[]` | No | — | — |
+| `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `wait_seconds` | `integer` | No | `10` | Seconds to wait for completion before returning progress Range: 0..300. |
+
+### `citavi_index_status`
+
+**Mode:** `Read-only`
+
+Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, and build progress.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | No | — | Optional single reference ID to inspect |
+| `include_references` | `boolean` | No | `false` | True = list status for every reference |
+
+### `citavi_index_clear`
+
+**Mode:** `Read-only`
+
+Deletes the local fulltext index files for the active project (does not modify the Citavi project). Requires confirm=true.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `confirm` | `boolean` | No | `false` | Set to true only after the user has explicitly agreed. Nothing happens without true. |
 
 ---
 

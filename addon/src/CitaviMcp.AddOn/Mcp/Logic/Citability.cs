@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json.Linq;
 
@@ -14,19 +15,19 @@ namespace CitaviMcp.AddOn.Mcp.Logic
     internal static class Citability
     {
         private static readonly Regex AbstractHeading = new Regex(
-            @"^\s*(abstract|zusammenfassung|summary|kurzfassung|executive summary)\b",
+            @"^\s*(abstract|zusammenfassung|summary|kurzfassung|executive summary|özet|ozet|ملخص|الملخص|مستخلص)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
 
         private static readonly Regex IntroHeading = new Regex(
-            @"^\s*(?:1\.?|I\.?)?\s*(introduction|einleitung|einführung|motivation|background)\b|^\s*1\.?\s+[A-ZÄÖÜ]",
+            @"^\s*(?:1\.?|I\.?)?\s*(introduction|einleitung|einführung|motivation|background|giriş|giris|مقدمة|المقدمة|تمهيد)\b|^\s*1\.?\s+[A-ZÄÖÜÇĞIİÖŞÜ\u0621-\u064A]",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
 
         private static readonly Regex ReferencesHeading = new Regex(
-            @"^\s*(?:\d+\.?\s*)?(references|bibliography|literatur|literaturverzeichnis|quellenverzeichnis|works cited)\s*$",
+            @"^\s*(?:\d+\.?\s*)?(references|bibliography|literatur|literaturverzeichnis|quellenverzeichnis|works cited|kaynakça|kaynakca|kaynaklar|المراجع|المصادر|قائمة المراجع|المصادر والمراجع)\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
 
         private static readonly Regex KeywordsLine = new Regex(
-            @"^\s*(keywords|key words|schlüsselwörter|schlagwörter)\s*[:.]",
+            @"^\s*(keywords|key words|schlüsselwörter|schlagwörter|anahtar kelimeler|الكلمات المفتاحية|كلمات مفتاحية)\s*[:.：]",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled);
 
         private const string Year = @"(?:1[89]|20)\d{2}[a-z]?";
@@ -43,8 +44,6 @@ namespace CitaviMcp.AddOn.Mcp.Logic
 
         private static readonly Regex HyphenNewline = new Regex(@"(\w)-\s*\n\s*(\w)", RegexOptions.Compiled);
         private static readonly Regex MultiSpace = new Regex(@"\s+", RegexOptions.Compiled);
-        private static readonly Regex NonKeyChars = new Regex(@"[^0-9a-zäöüß]", RegexOptions.Compiled);
-        private static readonly Regex KeyChar = new Regex(@"[0-9a-zäöüß]", RegexOptions.Compiled);
         private static readonly Regex PageNumRegex = new Regex(@"(?<![\d.,])(\d{1,4})(?![\d.,%])", RegexOptions.Compiled);
 
         public static JObject Check(JArray pages, string passage, int? pdfPage = null)
@@ -164,11 +163,24 @@ namespace CitaviMcp.AddOn.Mcp.Logic
         private static string Norm(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
+            s = s.Normalize(NormalizationForm.FormKC);
             s = HyphenNewline.Replace(s, "$1$2");
             return MultiSpace.Replace(s, " ").Trim();
         }
 
-        private static string Key(string s) => NonKeyChars.Replace((s ?? "").ToLowerInvariant(), "");
+        private static string Key(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var nfkc = s.Normalize(NormalizationForm.FormKC);
+            var sb = new StringBuilder(nfkc.Length);
+            for (var i = 0; i < nfkc.Length; i++)
+            {
+                var c = nfkc[i];
+                if (IsIgnoredKeyChar(c)) continue;
+                if (char.IsLetterOrDigit(c)) sb.Append(FoldKeyChar(c));
+            }
+            return sb.ToString();
+        }
 
         private static (int Start, int End)? Locate(string pageText, string passage)
         {
@@ -180,11 +192,12 @@ namespace CitaviMcp.AddOn.Mcp.Logic
             var keyedChars = new List<char>();
             for (var i = 0; i < text.Length; i++)
             {
-                var lower = char.ToLowerInvariant(text[i]);
-                if (KeyChar.IsMatch(lower.ToString()))
+                var c = text[i];
+                if (IsIgnoredKeyChar(c)) continue;
+                if (char.IsLetterOrDigit(c))
                 {
                     positions.Add(i);
-                    keyedChars.Add(lower);
+                    keyedChars.Add(FoldKeyChar(c));
                 }
             }
 
@@ -198,10 +211,38 @@ namespace CitaviMcp.AddOn.Mcp.Logic
             return (start, end);
         }
 
+        private static bool IsIgnoredKeyChar(char c) =>
+            (c >= '\u064B' && c <= '\u065F') || c == '\u0670' || c == '\u0640' ||
+            c == '\u00AD' || c == '\u200B' || c == '\u200C' || c == '\u200D' || c == '\uFEFF';
+
+        private static char FoldKeyChar(char c)
+        {
+            switch (c)
+            {
+                case 'İ':
+                case 'I':
+                case 'ı':
+                    return 'i';
+                case 'أ':
+                case 'إ':
+                case 'آ':
+                case 'ٱ':
+                    return 'ا';
+                case 'ى':
+                    return 'ي';
+                case 'ة':
+                    return 'ه';
+                default:
+                    return char.ToLowerInvariant(c);
+            }
+        }
+
         private static string Sentence(string text, int start, int end)
         {
             var left = Math.Max(
-                text.LastIndexOf(". ", start, StringComparison.Ordinal),
+                Math.Max(
+                    text.LastIndexOf(". ", start, StringComparison.Ordinal),
+                    text.LastIndexOf("؟ ", start, StringComparison.Ordinal)),
                 Math.Max(
                     text.LastIndexOf("? ", start, StringComparison.Ordinal),
                     text.LastIndexOf("! ", start, StringComparison.Ordinal)));
@@ -211,6 +252,7 @@ namespace CitaviMcp.AddOn.Mcp.Logic
                 text.IndexOf(". ", end, StringComparison.Ordinal),
                 text.IndexOf("? ", end, StringComparison.Ordinal),
                 text.IndexOf("! ", end, StringComparison.Ordinal),
+                text.IndexOf("؟ ", end, StringComparison.Ordinal),
             }.Where(i => i >= 0).ToList();
 
             var right = candidates.Count > 0 ? candidates.Min() + 1 : text.Length;

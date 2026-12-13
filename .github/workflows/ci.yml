@@ -35,6 +35,18 @@ jobs:
         shell: pwsh
         run: dotnet build addon/src/CitaviMcp.Stdio -c Release --nologo
 
+      - name: Build CitaviMcp.Index
+        shell: pwsh
+        run: dotnet build addon/src/CitaviMcp.Index -c Release --nologo
+
+      - name: Print built binary sizes
+        shell: pwsh
+        run: |
+          $dll = Get-Item addon/src/CitaviMcp.AddOn/bin/Release/net48/CitaviMcp.AddOn.dll
+          $idx = Get-Item addon/src/CitaviMcp.Index/bin/Release/net48/citavi-index.exe
+          Write-Host ("CitaviMcp.AddOn.dll: {0:N1} KB" -f ($dll.Length / 1KB))
+          Write-Host ("citavi-index.exe:   {0:N1} KB" -f ($idx.Length / 1KB))
+
       - name: Run C# unit tests
         shell: pwsh
         run: dotnet run --project addon/tests/CitaviMcp.AddOn.Tests -c Release -p:CitaviDir="${{ github.workspace }}\addon\ci-stubs\out" --nologo
@@ -57,3 +69,6 @@ jobs:
 
       - name: Build CitaviMcp.Stdio
         run: dotnet build addon/src/CitaviMcp.Stdio -c Release --nologo
+
+      - name: Build CitaviMcp.Index
+        run: dotnet build addon/src/CitaviMcp.Index -c Release --nologo

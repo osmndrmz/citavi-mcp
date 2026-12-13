@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CitaviMcp.AddOn.Fulltext;
 using Newtonsoft.Json.Linq;
 
 namespace CitaviMcp.AddOn.Handlers
@@ -11,18 +12,47 @@ namespace CitaviMcp.AddOn.Handlers
         public static void Register(RpcDispatcher d)
         {
             d.Read("pdf.findText",
-                "Searches text in a reference's PDF. params: referenceId | locationId, text, page=0 (all), limit=20",
+                "Searches text in a reference's PDF (or matching fulltext sidecar). params: referenceId | locationId, text, page=0 (all), limit=20, ignoreSidecar=false",
                 (ctx, p) =>
                 {
                     var text = P.Req(p, "text");
                     var info = ResolvePdf(ctx, P.Str(p, "referenceId"), P.Str(p, "locationId"));
                     var page = P.Int(p, "page", 0);
                     var limit = P.Int(p, "limit", 20);
+                    var ignoreSidecar = P.Bool(p, "ignoreSidecar", false);
+                    IReadOnlyList<PdfSourceDescriptor> projectPdfs = null;
+                    var descriptor = ignoreSidecar ? null : FulltextBridge.CaptureDescriptor(ctx, info, out projectPdfs);
                     return new Continuation(() =>
                     {
+                        if (!ignoreSidecar)
+                        {
+                            var sidecar = FulltextBridge.TryResolveSidecarPages(ctx, info, descriptor, projectPdfs, out var diagnostics);
+                            if (sidecar != null)
+                            {
+                                var sidecarHits = PageTextProvider.FindInPages(sidecar.Pages, text, page, limit);
+                                return new
+                                {
+                                    locationId = info.LocationId,
+                                    fileName = info.FileName,
+                                    textSource = TextSource.Sidecar,
+                                    sidecarPath = sidecar.SidecarPath,
+                                    sidecarDiagnostics = FulltextBridge.DiagnosticsToJson(diagnostics),
+                                    total = sidecarHits.Count,
+                                    hits = sidecarHits.Select(h => (object)new { page = h.Page, text = h.Text, context = h.Context, rects = 0 }).ToList(),
+                                };
+                            }
+                        }
+
                         var path = EnsureLocal(ctx, info);
                         var hits = PdfHighlights.Find(path, text, page, limit);
-                        return new { locationId = info.LocationId, fileName = info.FileName, total = hits.Count, hits = hits.Select(h => h.ToJson()).ToList() };
+                        return new
+                        {
+                            locationId = info.LocationId,
+                            fileName = info.FileName,
+                            textSource = TextSource.Pdf,
+                            total = hits.Count,
+                            hits = hits.Select(h => h.ToJson()).ToList(),
+                        };
                     });
                 });
 

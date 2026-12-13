@@ -15,14 +15,21 @@ namespace CitaviMcp.AddOn
         public const int DefaultPort = 8765;
 
         [JsonProperty("port")] public int Port { get; set; } = DefaultPort;
+        [JsonProperty("indexPort", DefaultValueHandling = DefaultValueHandling.Ignore)] public int IndexPort { get; set; }
         [JsonProperty("token")] public string Token { get; set; }
         [JsonProperty("readOnly")] public bool ReadOnly { get; set; }
+
+        /// <summary>Reserved vector embedding mode (ADR 0003 Phase 3): off | local | endpoint.</summary>
+        [JsonProperty("embeddings", NullValueHandling = NullValueHandling.Ignore)] public string Embeddings { get; set; }
 
         /// <summary>Maximum seconds one command may wait for Citavi's UI thread (0 = default 300).</summary>
         [JsonProperty("uiTimeoutSeconds", DefaultValueHandling = DefaultValueHandling.Ignore)] public int UiTimeoutSeconds { get; set; }
 
         /// <summary>Default target folder for attachments.download. Empty = Documents\citavi-mcp\Downloads.</summary>
         [JsonProperty("downloadFolder", NullValueHandling = NullValueHandling.Ignore)] public string DownloadFolder { get; set; }
+
+        /// <summary>Optional folder containing fulltext sidecars (*.txt) for PDFs (docs/FULLTEXT-SIDECAR.md).</summary>
+        [JsonProperty("fulltextFolder", NullValueHandling = NullValueHandling.Ignore)] public string FulltextFolder { get; set; }
 
         /// <summary>Extra folders with custom citation styles (*.ccs), e.g. a relocated "Citavi 6\Custom Citation Styles".</summary>
         [JsonProperty("citationStyleFolders", NullValueHandling = NullValueHandling.Ignore)] public string[] CitationStyleFolders { get; set; }
@@ -37,6 +44,14 @@ namespace CitaviMcp.AddOn
         public string EffectiveDownloadFolder => string.IsNullOrWhiteSpace(DownloadFolder)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "citavi-mcp", "Downloads")
             : Environment.ExpandEnvironmentVariables(DownloadFolder);
+
+        [JsonIgnore]
+        public int EffectiveIndexPort => IndexPort > 0 ? IndexPort : (Port > 0 ? Port : DefaultPort) + 1;
+
+        [JsonIgnore]
+        public string EffectiveFulltextFolder => string.IsNullOrWhiteSpace(FulltextFolder)
+            ? null
+            : Environment.ExpandEnvironmentVariables(FulltextFolder);
 
         public static string Directory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "citavi-mcp");

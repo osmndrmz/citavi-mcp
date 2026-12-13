@@ -39,14 +39,16 @@ function Resolve-CitaviBin([string]$explicit) {
 $bundleDir = $PSScriptRoot
 $dllSrc = Join-Path $bundleDir "CitaviMcp.AddOn.dll"
 $exeSrc = Join-Path $bundleDir "citavi-mcp.exe"
+$indexSrc = Join-Path $bundleDir "citavi-index.exe"
 
-if (-not (Test-Path -LiteralPath $dllSrc) -or -not (Test-Path -LiteralPath $exeSrc)) {
+if (-not (Test-Path -LiteralPath $dllSrc) -or -not (Test-Path -LiteralPath $exeSrc) -or -not (Test-Path -LiteralPath $indexSrc)) {
     $fallbackOut = Join-Path (Split-Path -Parent $bundleDir) "addon\out"
     if (Test-Path -LiteralPath (Join-Path $fallbackOut "CitaviMcp.AddOn.dll")) {
         $dllSrc = Join-Path $fallbackOut "CitaviMcp.AddOn.dll"
         $exeSrc = Join-Path $fallbackOut "citavi-mcp.exe"
+        $indexSrc = Join-Path $fallbackOut "citavi-index.exe"
     } else {
-        throw "CitaviMcp.AddOn.dll and citavi-mcp.exe must be in '$bundleDir'."
+        throw "CitaviMcp.AddOn.dll, citavi-mcp.exe and citavi-index.exe must be in '$bundleDir'."
     }
 }
 
@@ -58,7 +60,7 @@ if (-not $SkipHashCheck -and (Test-Path -LiteralPath $sumsFile)) {
             $expected[(Split-Path -Leaf $Matches[2])] = $Matches[1].ToLowerInvariant()
         }
     }
-    foreach ($file in @($dllSrc, $exeSrc)) {
+    foreach ($file in @($dllSrc, $exeSrc, $indexSrc)) {
         $leaf = Split-Path -Leaf $file
         if ($expected.ContainsKey($leaf)) {
             $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -80,6 +82,7 @@ New-Item -ItemType Directory -Path $addonsDir -Force | Out-Null
 
 Copy-Item -LiteralPath $dllSrc -Destination (Join-Path $addonsDir "CitaviMcp.AddOn.dll") -Force
 Copy-Item -LiteralPath $exeSrc -Destination (Join-Path $addonsDir "citavi-mcp.exe") -Force
+Copy-Item -LiteralPath $indexSrc -Destination (Join-Path $addonsDir "citavi-index.exe") -Force
 
 Write-Host ""
 Write-Host "Citavi MCP installed into: $addonsDir"

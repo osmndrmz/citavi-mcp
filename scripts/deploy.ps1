@@ -24,6 +24,9 @@ if ($LASTEXITCODE -ne 0) { throw "AddOn build failed." }
 dotnet build (Join-Path $repo 'addon\src\CitaviMcp.Stdio') -c Release -o (Join-Path $repo 'addon\out') --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "Stdio build failed." }
 
+dotnet build (Join-Path $repo 'addon\src\CitaviMcp.Index') -c Release -o (Join-Path $repo 'addon\out') --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "Index build failed." }
+
 $citavi = Get-Process Citavi -ErrorAction SilentlyContinue
 if ($citavi) {
     Write-Host "Closing Citavi (cloud projects save automatically)..."
@@ -38,7 +41,8 @@ if ($citavi) {
 
 Copy-Item -Force (Join-Path $repo 'addon\out\CitaviMcp.AddOn.dll') $addons
 Copy-Item -Force (Join-Path $repo 'addon\out\citavi-mcp.exe') $addons
-Write-Host "Add-on and citavi-mcp.exe copied to $addons"
+Copy-Item -Force (Join-Path $repo 'addon\out\citavi-index.exe') $addons
+Write-Host "Add-on, citavi-mcp.exe and citavi-index.exe copied to $addons"
 
 if (-not $NoRestart) {
     Start-Process (Join-Path $CitaviDir 'Citavi.exe')

@@ -13,7 +13,8 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $projects = @(
     (Join-Path $repo "addon\src\CitaviMcp.AddOn\CitaviMcp.AddOn.csproj"),
-    (Join-Path $repo "addon\src\CitaviMcp.Stdio\CitaviMcp.Stdio.csproj")
+    (Join-Path $repo "addon\src\CitaviMcp.Stdio\CitaviMcp.Stdio.csproj"),
+    (Join-Path $repo "addon\src\CitaviMcp.Index\CitaviMcp.Index.csproj")
 )
 
 $versions = @{}

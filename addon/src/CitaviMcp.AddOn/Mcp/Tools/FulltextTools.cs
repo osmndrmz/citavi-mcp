@@ -1,0 +1,137 @@
+using System;
+using Newtonsoft.Json.Linq;
+
+namespace CitaviMcp.AddOn.Mcp.Tools
+{
+    /// <summary>Fulltext indexing and ranked passage search via citavi-index.exe (ADR 0003).</summary>
+    internal static class FulltextTools
+    {
+        public static void Register(ToolRegistry r)
+        {
+            r.Add("citavi_search_fulltext",
+                "Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. " +
+                "For multilingual projects, supply query translations in queries[] (e.g. English, Turkish, Arabic). " +
+                "Quote Arabic and Turkish passages in their original language first and mark translations as such. " +
+                "Returns hits with page provenance, secondaryClaim warning, and a coverage summary.",
+                Schema.Object()
+                    .Str("query", "Search query")
+                    .StrArray("queries", "Optional query variants or translations across the project's languages")
+                    .StrArray("reference_ids")
+                    .Str("category", Schema.CategoryPathHelp)
+                    .StrArray("keywords")
+                    .Str("language", "Filter by detected language (en, tr, ar, de)")
+                    .StrArray("source_types", "Filter by sourceType: page, knowledge, abstract, note")
+                    .StrArray("sections", "Sections to include (default: main, knowledge, abstract; add references or appendix if needed)")
+                    .Int("limit", min: 1, max: 50, defaultValue: 10)
+                    .Int("per_reference_limit", "Max hits per reference (0 = unlimited)", min: 0, max: 20, defaultValue: 0)
+                    .Int("context", "Neighbouring chunks before and after each hit", min: 0, max: 3, defaultValue: 0),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var query = P.Str(a, "query");
+                    var queries = P.OptStrList(a, "queries");
+                    if (string.IsNullOrWhiteSpace(query) && (queries == null || queries.Count == 0))
+                        throw new ToolException("Pass 'query' or 'queries'.");
+
+                    var project = ResolveProjectName(ctx);
+                    return IndexProcessClient.PostJson("/index/search", new
+                    {
+                        project,
+                        query,
+                        queries,
+                        referenceIds = P.OptStrList(a, "reference_ids"),
+                        category = P.Str(a, "category"),
+                        keywords = P.OptStrList(a, "keywords"),
+                        language = P.Str(a, "language"),
+                        sourceTypes = P.OptStrList(a, "source_types"),
+                        sections = P.OptStrList(a, "sections"),
+                        limit = P.Int(a, "limit", 10),
+                        perReferenceLimit = P.Int(a, "per_reference_limit", 0),
+                        context = P.Int(a, "context", 0),
+                    });
+                });
+
+            r.Add("citavi_get_passage",
+                "Returns the full exact text of an indexed chunk by chunk_id plus neighbouring context chunks.",
+                Schema.Object()
+                    .Str("chunk_id", required: true)
+                    .Int("window", "Number of neighbouring chunks before and after", min: 0, max: 5, defaultValue: 1),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var project = ResolveProjectName(ctx);
+                    return IndexProcessClient.PostJson("/index/passage", new
+                    {
+                        project,
+                        chunkId = P.Req(a, "chunk_id"),
+                        window = P.Int(a, "window", 1),
+                    });
+                });
+
+            r.Add("citavi_index_build",
+                "Builds or incrementally updates the local fulltext search index for the active Citavi project.",
+                Schema.Object()
+                    .Bool("force", "True = rebuild all references even if unchanged", defaultValue: false)
+                    .StrArray("reference_ids")
+                    .Str("category", Schema.CategoryPathHelp)
+                    .Int("wait_seconds", "Seconds to wait for completion before returning progress", min: 0, max: 300, defaultValue: 10),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var project = ResolveProjectName(ctx);
+                    var waitSeconds = P.Int(a, "wait_seconds", 10);
+                    return IndexProcessClient.PostJson("/index/build", new
+                    {
+                        project,
+                        force = P.Bool(a, "force", false),
+                        referenceIds = P.OptStrList(a, "reference_ids"),
+                        category = P.Str(a, "category"),
+                        waitSeconds,
+                    }, Math.Max(30000, (waitSeconds + 15) * 1000));
+                });
+
+            r.Add("citavi_index_status",
+                "Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, and build progress.",
+                Schema.Object()
+                    .Str("reference_id", "Optional single reference ID to inspect")
+                    .Bool("include_references", "True = list status for every reference", defaultValue: false),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var project = ResolveProjectName(ctx);
+                    return IndexProcessClient.PostJson("/index/status", new
+                    {
+                        project,
+                        referenceId = P.Str(a, "reference_id"),
+                        includeReferences = P.Bool(a, "include_references", false),
+                    });
+                });
+
+            r.Add("citavi_index_clear",
+                "Deletes the local fulltext index files for the active project (does not modify the Citavi project). Requires confirm=true.",
+                Schema.Object()
+                    .Bool("confirm", Schema.ConfirmHelp, defaultValue: false),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    if (!P.Bool(a, "confirm", false))
+                        throw new ToolException("Clearing the local fulltext index requires confirm=true.");
+
+                    var project = ResolveProjectName(ctx);
+                    return IndexProcessClient.PostJson("/index/clear", new { project });
+                });
+        }
+
+        private static string ResolveProjectName(ToolContext ctx)
+        {
+            if (!string.IsNullOrWhiteSpace(ctx.Session.Project))
+                return ctx.Session.Project;
+
+            var ping = ctx.Call("system.ping") as JObject;
+            var project = (string)ping?["project"]?["name"];
+            if (string.IsNullOrWhiteSpace(project))
+                throw new ToolException("No Citavi project is open or selected. Use citavi_open_project or citavi_select_project.");
+            return project;
+        }
+    }
+}

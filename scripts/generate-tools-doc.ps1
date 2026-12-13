@@ -38,8 +38,8 @@ if (-not $njPath) {
 
 $njAsm = [System.Reflection.Assembly]::LoadFrom($njPath)
 [System.AppDomain]::CurrentDomain.add_AssemblyResolve({
-    param($sender, $args)
-    if ($args.Name -like "Newtonsoft.Json,*") { return $njAsm }
+    param($sender, $resolveArgs)
+    if ($resolveArgs.Name -like "Newtonsoft.Json,*") { return $njAsm }
     return $null
 })
 $asm = [System.Reflection.Assembly]::LoadFrom($DllPath)
@@ -85,6 +85,10 @@ $groups = @(
     [ordered]@{
         Title = "PDFs, Citability & Attachments"
         Tools = @("citavi_get_pdf_text", "citavi_check_citability", "citavi_find_text_in_pdf", "citavi_highlight_in_pdf", "citavi_attach_file", "citavi_list_attachments", "citavi_download_attachments")
+    },
+    [ordered]@{
+        Title = "Fulltext Search & Index"
+        Tools = @("citavi_search_fulltext", "citavi_get_passage", "citavi_index_build", "citavi_index_status", "citavi_index_clear")
     },
     [ordered]@{
         Title = "Word & Word Documents"

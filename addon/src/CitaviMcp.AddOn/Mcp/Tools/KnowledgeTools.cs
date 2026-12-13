@@ -50,7 +50,9 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     .Str("pdf_search_text", "Text to highlight in the PDF if it differs from the quotation text (e.g. when abridged)")
                     .Int("pdf_page", "Page in the PDF (PDF page number) to narrow the search")
                     .StrArray("groups")
-                    .Str("citability_override", "Only with the user's explicit approval: reason why a passage flagged as not citable is created anyway. Otherwise leave empty."),
+                    .Str("citability_override", "Only with the user's explicit approval: reason why a passage flagged as not citable is created anyway. Otherwise leave empty.")
+                    .Str("if_highlight_fails", "When highlight_in_pdf=true and the text is not found in the PDF text layer (common on scans with a sidecar): abort (default, creates nothing) or create_without (creates the item with the sidecar's page range and a warning).",
+                        enumValues: new[] { "abort", "create_without" }, defaultValue: "abort"),
                 ToolHints.Write,
                 (ctx, a) =>
                 {
@@ -62,9 +64,11 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     var pdfSearch = P.Str(a, "pdf_search_text");
                     var pdfPage = P.OptInt(a, "pdf_page");
                     var citabilityOverride = P.Str(a, "citability_override");
+                    var ifHighlightFails = P.Str(a, "if_highlight_fails") ?? "abort";
 
                     var search = pdfSearch ?? text;
                     var warnings = new List<string>();
+                    var canHighlightInPdf = false;
 
                     if (highlight)
                     {
@@ -76,35 +80,70 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                             limit = 1,
                         }) as JObject ?? new JObject();
 
-                        if ((int)(found["total"] ?? 0) == 0)
+                        if ((int)(found["total"] ?? 0) > 0)
                         {
-                            throw new ToolException(
-                                "Text not found in the PDF; nothing created. Give a shorter, exact passage (without hyphenation) " +
-                                "as pdf_search_text or set highlight_in_pdf=false.");
+                            var hitPage = (int)found["hits"][0]["page"];
+                            if (CitableTypes.Contains(knowledgeType))
+                            {
+                                var verdict = PdfTools.CheckCitability(ctx, referenceId, search, hitPage);
+                                if (verdict["citable"]?.Type == JTokenType.Boolean && !(bool)verdict["citable"] && citabilityOverride == null)
+                                {
+                                    var violations = string.Join(" ", (verdict["violations"] as JArray ?? new JArray()).Select(v => (string)v));
+                                    var cits = (verdict["citationsInSentence"] as JArray ?? new JArray()).Select(c => (string)c).ToList();
+                                    var citPart = cits.Count > 0 ? $" Citations in the sentence: {string.Join("; ", cits)}." : "";
+                                    var sent = (string)verdict["sentence"] ?? "";
+                                    if (sent.Length > 300) sent = sent.Substring(0, 300);
+                                    throw new ToolException($"Not citable, nothing created: {violations}{citPart} Sentence: \"{sent}\"");
+                                }
+                                if (verdict["citable"]?.Type == JTokenType.Boolean && !(bool)verdict["citable"])
+                                    warnings.Add($"Citation rule deliberately overridden: {citabilityOverride}");
+
+                                var printed = (string)verdict["printedPage"];
+                                if (pageRange == null && !string.IsNullOrEmpty(printed))
+                                {
+                                    pageRange = printed;
+                                    warnings.Add($"Page range {pageRange} taken from the printed page number (PDF page {hitPage}).");
+                                }
+                            }
+
+                            if (string.Equals((string)found["textSource"], "sidecar", StringComparison.OrdinalIgnoreCase))
+                            {
+                                var pdfLayerFound = ctx.Call("pdf.findText", new
+                                {
+                                    referenceId,
+                                    text = search,
+                                    page = hitPage,
+                                    limit = 1,
+                                    ignoreSidecar = true,
+                                }) as JObject ?? new JObject();
+                                canHighlightInPdf = (int)(pdfLayerFound["total"] ?? 0) > 0;
+                                if (!canHighlightInPdf)
+                                {
+                                    if (string.Equals(ifHighlightFails, "abort", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        throw new ToolException(
+                                            $"Text was found in the fulltext sidecar (page {hitPage}) but not in the PDF text layer; nothing created. " +
+                                            "Set if_highlight_fails=\"create_without\" to create the knowledge item without a PDF highlight, or set highlight_in_pdf=false.");
+                                    }
+                                    warnings.Add($"Knowledge item created without PDF highlight (text found in fulltext sidecar on PDF page {hitPage}, not in the PDF text layer).");
+                                }
+                            }
+                            else
+                            {
+                                canHighlightInPdf = true;
+                            }
                         }
-
-                        var hitPage = (int)found["hits"][0]["page"];
-                        if (CitableTypes.Contains(knowledgeType))
+                        else
                         {
-                            var verdict = PdfTools.CheckCitability(ctx, referenceId, search, hitPage);
-                            if (verdict["citable"]?.Type == JTokenType.Boolean && !(bool)verdict["citable"] && citabilityOverride == null)
+                            if (string.Equals(ifHighlightFails, "abort", StringComparison.OrdinalIgnoreCase))
                             {
-                                var violations = string.Join(" ", (verdict["violations"] as JArray ?? new JArray()).Select(v => (string)v));
-                                var cits = (verdict["citationsInSentence"] as JArray ?? new JArray()).Select(c => (string)c).ToList();
-                                var citPart = cits.Count > 0 ? $" Citations in the sentence: {string.Join("; ", cits)}." : "";
-                                var sent = (string)verdict["sentence"] ?? "";
-                                if (sent.Length > 300) sent = sent.Substring(0, 300);
-                                throw new ToolException($"Not citable, nothing created: {violations}{citPart} Sentence: \"{sent}\"");
+                                throw new ToolException(
+                                    "Text not found in the PDF; nothing created. Give a shorter, exact passage (without hyphenation) " +
+                                    "as pdf_search_text or set highlight_in_pdf=false.");
                             }
-                            if (verdict["citable"]?.Type == JTokenType.Boolean && !(bool)verdict["citable"])
-                                warnings.Add($"Citation rule deliberately overridden: {citabilityOverride}");
-
-                            var printed = (string)verdict["printedPage"];
-                            if (pageRange == null && !string.IsNullOrEmpty(printed))
-                            {
-                                pageRange = printed;
-                                warnings.Add($"Page range {pageRange} taken from the printed page number (PDF page {hitPage}).");
-                            }
+                            warnings.Add(CitableTypes.Contains(knowledgeType)
+                                ? "Text not found in the PDF or sidecar; created without PDF highlight and without automatic citability check."
+                                : "Text not found in the PDF or sidecar; created without PDF highlight.");
                         }
                     }
                     else if (CitableTypes.Contains(knowledgeType))
@@ -128,7 +167,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     foreach (var w in warnings) warnArr.Add(w);
                     if (warnArr.Count > 0) created["warnings"] = warnArr;
 
-                    if (highlight)
+                    if (highlight && canHighlightInPdf)
                     {
                         var kiId = (string)created["knowledgeItem"]?["id"];
                         try

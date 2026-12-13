@@ -31,8 +31,12 @@ if ($LASTEXITCODE -ne 0) { throw "CitaviMcp.AddOn build failed." }
 & dotnet build (Join-Path $repo "addon\src\CitaviMcp.Stdio") -c Release -o $outDir --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "CitaviMcp.Stdio build failed." }
 
+& dotnet build (Join-Path $repo "addon\src\CitaviMcp.Index") -c Release -o $outDir --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "CitaviMcp.Index build failed." }
+
 $dll = Join-Path $outDir "CitaviMcp.AddOn.dll"
 $exe = Join-Path $outDir "citavi-mcp.exe"
+$indexExe = Join-Path $outDir "citavi-index.exe"
 
 function Write-Sha256File([string[]]$files, [string]$destPath) {
     $lines = foreach ($f in $files) {
@@ -60,13 +64,14 @@ $itStage = Join-Path $distDir "stage-it"
 New-Item -ItemType Directory -Path $itStage -Force | Out-Null
 Copy-Item -LiteralPath $dll -Destination $itStage -Force
 Copy-Item -LiteralPath $exe -Destination $itStage -Force
+Copy-Item -LiteralPath $indexExe -Destination $itStage -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "it-install.ps1") -Destination $itStage -Force
 $itDocMd = Join-Path $repo "docs\IT-INSTALLATION.md"
 $itPdf = Join-Path $itStage "IT-INSTALLATION.pdf"
 if (-not (Try-BuildGuidePdf $itDocMd $itPdf)) {
     Copy-Item -LiteralPath $itDocMd -Destination $itStage -Force
 }
-Write-Sha256File @((Join-Path $itStage "CitaviMcp.AddOn.dll"), (Join-Path $itStage "citavi-mcp.exe")) (Join-Path $itStage "SHA256SUMS.txt")
+Write-Sha256File @((Join-Path $itStage "CitaviMcp.AddOn.dll"), (Join-Path $itStage "citavi-mcp.exe"), (Join-Path $itStage "citavi-index.exe")) (Join-Path $itStage "SHA256SUMS.txt")
 $itZip = Join-Path $distDir "citavi-mcp-v$version-it-bundle.zip"
 Compress-Archive -Path (Join-Path $itStage "*") -DestinationPath $itZip -Force
 
@@ -75,6 +80,7 @@ $macroStage = Join-Path $distDir "stage-macro"
 New-Item -ItemType Directory -Path $macroStage -Force | Out-Null
 Copy-Item -LiteralPath $dll -Destination $macroStage -Force
 Copy-Item -LiteralPath $exe -Destination $macroStage -Force
+Copy-Item -LiteralPath $indexExe -Destination $macroStage -Force
 Copy-Item -LiteralPath (Join-Path $repo "addon\macro\StartCitaviMcp.cs") -Destination $macroStage -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "install-macro.ps1") -Destination $macroStage -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Setup.cmd") -Destination $macroStage -Force
@@ -91,6 +97,7 @@ Remove-Item -LiteralPath $itStage, $macroStage -Recurse -Force
 # Standalone binaries alongside archives + top-level SHA256SUMS.txt
 Copy-Item -LiteralPath $dll -Destination $distDir -Force
 Copy-Item -LiteralPath $exe -Destination $distDir -Force
-Write-Sha256File @($itZip, $macroZip, (Join-Path $distDir "CitaviMcp.AddOn.dll"), (Join-Path $distDir "citavi-mcp.exe")) (Join-Path $distDir "SHA256SUMS.txt")
+Copy-Item -LiteralPath $indexExe -Destination $distDir -Force
+Write-Sha256File @($itZip, $macroZip, (Join-Path $distDir "CitaviMcp.AddOn.dll"), (Join-Path $distDir "citavi-mcp.exe"), (Join-Path $distDir "citavi-index.exe")) (Join-Path $distDir "SHA256SUMS.txt")
 
 Write-Host "Release artifacts written to $distDir"

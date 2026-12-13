@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json.Linq;
 using CitaviMcp.AddOn.Mcp.Logic;
@@ -9,14 +10,22 @@ namespace CitaviMcp.AddOn.Mcp.Tools
     /// <summary>PDF reading, citability checking, highlights, and attachments.</summary>
     internal static class PdfTools
     {
-        private static readonly ConcurrentDictionary<string, JArray> PdfCache =
-            new ConcurrentDictionary<string, JArray>(StringComparer.OrdinalIgnoreCase);
+        private sealed class CachedPdf
+        {
+            public JArray Pages { get; set; }
+            public string TextSource { get; set; }
+            public string SidecarPath { get; set; }
+            public DateTime? SidecarWriteUtc { get; set; }
+        }
+
+        private static readonly ConcurrentDictionary<string, CachedPdf> PdfCache =
+            new ConcurrentDictionary<string, CachedPdf>(StringComparer.OrdinalIgnoreCase);
 
         public static void Register(ToolRegistry r)
         {
             r.Add("citavi_get_pdf_text",
-                "Text of a reference's PDF, page by page (PDF page, printed page number if stored in the PDF). " +
-                "For reading a source completely once (workflow in docs/CITATION-RULES.md).",
+                "Text of a reference's PDF, page by page (from a matching fulltext sidecar if present, otherwise the PDF's text layer), " +
+                "including textSource and printed page number. For reading a source completely once (workflow in docs/CITATION-RULES.md).",
                 Schema.Object()
                     .Str("reference_id", required: true)
                     .Int("from_page", "PDF page", min: 1, defaultValue: 1)
@@ -30,9 +39,9 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 }));
 
             r.Add("citavi_check_citability",
-                "Checks a passage against the citation rules: main text instead of abstract/front matter/bibliography, and " +
+                "Checks a passage against the citation rules (using the fulltext sidecar if present, else the PDF text layer): main text instead of abstract/front matter/bibliography, and " +
                 "the source's own statement instead of a sentence backed by another source. Returns the sentence, citations found " +
-                "(trail to the primary source) and the printed page number.",
+                "(trail to the primary source), printed page number, and textSource.",
                 Schema.Object()
                     .Str("reference_id", required: true)
                     .Str("passage", "Exact wording of the passage in the PDF", required: true)
@@ -41,7 +50,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 (ctx, a) => CheckCitability(ctx, P.Req(a, "reference_id"), P.Req(a, "passage"), P.OptInt(a, "pdf_page")));
 
             r.Add("citavi_find_text_in_pdf",
-                "Searches text in a reference's PDF and returns pages and hits (changes nothing).",
+                "Searches text in a reference's PDF (or matching fulltext sidecar) and returns pages, hits, and textSource (changes nothing).",
                 Schema.Object()
                     .Str("reference_id", required: true)
                     .Str("text", required: true)
@@ -155,21 +164,54 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 });
         }
 
-        internal static JArray GetPdfPages(ToolContext ctx, string referenceId, int? upToPage)
+        private static CachedPdf GetCachedPdf(ToolContext ctx, string referenceId, int? upToPage)
         {
             var key = (ctx.Session.Project ?? "") + "\0" + referenceId;
-            if (!PdfCache.TryGetValue(key, out var pages) ||
-                (upToPage.HasValue && MaxPage(pages) < upToPage.Value))
+            if (!PdfCache.TryGetValue(key, out var cached) || IsStale(cached, upToPage))
             {
                 var result = ctx.Call("pdf.text", new { referenceId }) as JObject;
-                pages = result?["pages"] as JArray ?? new JArray();
-                PdfCache[key] = pages;
+                var pages = result?["pages"] as JArray ?? new JArray();
+                var textSource = (string)result?["textSource"];
+                var sidecarPath = (string)result?["sidecarPath"];
+                DateTime? writeUtc = !string.IsNullOrEmpty(sidecarPath) && File.Exists(sidecarPath)
+                    ? File.GetLastWriteTimeUtc(sidecarPath)
+                    : (DateTime?)null;
+
+                cached = new CachedPdf
+                {
+                    Pages = pages,
+                    TextSource = textSource,
+                    SidecarPath = sidecarPath,
+                    SidecarWriteUtc = writeUtc,
+                };
+                PdfCache[key] = cached;
             }
-            return pages;
+            return cached;
         }
 
-        internal static JObject CheckCitability(ToolContext ctx, string referenceId, string passage, int? pdfPage) =>
-            Citability.Check(GetPdfPages(ctx, referenceId, pdfPage), passage, pdfPage);
+        private static bool IsStale(CachedPdf cached, int? upToPage)
+        {
+            if (upToPage.HasValue && MaxPage(cached.Pages) < upToPage.Value) return true;
+            if (!string.IsNullOrEmpty(cached.SidecarPath))
+            {
+                if (!File.Exists(cached.SidecarPath)) return true;
+                var currentWrite = File.GetLastWriteTimeUtc(cached.SidecarPath);
+                if (!cached.SidecarWriteUtc.HasValue || currentWrite != cached.SidecarWriteUtc.Value) return true;
+            }
+            return false;
+        }
+
+        internal static JArray GetPdfPages(ToolContext ctx, string referenceId, int? upToPage) =>
+            GetCachedPdf(ctx, referenceId, upToPage).Pages;
+
+        internal static JObject CheckCitability(ToolContext ctx, string referenceId, string passage, int? pdfPage)
+        {
+            var cached = GetCachedPdf(ctx, referenceId, pdfPage);
+            var verdict = Citability.Check(cached.Pages, passage, pdfPage);
+            if (!string.IsNullOrEmpty(cached.TextSource))
+                verdict["textSource"] = cached.TextSource;
+            return verdict;
+        }
 
         private static int MaxPage(JArray pages) =>
             pages.Count == 0 ? 0 : pages.Max(p => (int)(p["page"] ?? 0));

@@ -81,11 +81,18 @@ namespace CitaviMcp.AddOn
         }
 
         public static Image CitaviMcp() => Cached("citavi_mcp", () => TryLoadOverrideBitmap16("citavi-mcp") ?? CitaviMcpBitmap(16));
-        public static Image Status() => Cached("status", () => TryLoadOverrideBitmap16("status") ?? DrawStatusIcon());
+        public static Image CitaviMcpLarge(int size = 64) => Cached("citavi_mcp_" + size, () => TryLoadOverrideBitmap("citavi-mcp", size) ?? CitaviMcpBitmap(size));
+        public static Image Status() => CitaviMcp();
         public static Image CopyUrl() => Cached("copy_url", () => TryLoadOverrideBitmap16("copy_url") ?? DrawCopyUrlIcon());
         public static Image Config() => Cached("config", () => TryLoadOverrideBitmap16("config") ?? DrawConfigIcon());
         public static Image Log() => Cached("log", () => TryLoadOverrideBitmap16("log") ?? DrawLogIcon());
         public static Image Folder() => Cached("folder", () => TryLoadOverrideBitmap16("folder") ?? DrawFolderIcon());
+        public static Image FulltextIndex() => Cached("fulltext_index", () => TryLoadOverrideBitmap16("fulltext_index") ?? DrawFulltextSearchIcon());
+        public static Image IndexSelected() => Cached("index_selected", () => TryLoadOverrideBitmap16("index_selected") ?? DrawIndexSelectedIcon());
+        public static Image IndexFiltered() => Cached("index_filtered", () => TryLoadOverrideBitmap16("index_filtered") ?? DrawIndexFilteredIcon());
+        public static Image IndexUpdate() => Cached("index_update", () => TryLoadOverrideBitmap16("index_update") ?? DrawIndexUpdateIcon());
+        public static Image IndexRebuild() => Cached("index_rebuild", () => TryLoadOverrideBitmap16("index_rebuild") ?? DrawIndexRebuildIcon());
+        public static Image IndexClear() => Cached("index_clear", () => TryLoadOverrideBitmap16("index_clear") ?? DrawIndexClearIcon());
 
         public static Image ForClient(McpClientInfo client)
         {
@@ -114,7 +121,9 @@ namespace CitaviMcp.AddOn
             }
         }
 
-        private static Image TryLoadOverrideBitmap16(string name)
+        private static Image TryLoadOverrideBitmap16(string name) => TryLoadOverrideBitmap(name, 16);
+
+        private static Image TryLoadOverrideBitmap(string name, int size)
         {
             if (string.IsNullOrWhiteSpace(name)) return null;
 
@@ -125,7 +134,7 @@ namespace CitaviMcp.AddOn
                 {
                     using (var ms = new MemoryStream(png))
                     using (var raw = Image.FromStream(ms))
-                        return ScaleTo16(raw);
+                        return ScaleTo(raw, size);
                 }
                 catch { /* try .ico next */ }
             }
@@ -138,7 +147,7 @@ namespace CitaviMcp.AddOn
                     using (var ms = new MemoryStream(ico))
                     using (var icon = new Icon(ms))
                     using (var raw = icon.ToBitmap())
-                        return ScaleTo16(raw);
+                        return ScaleTo(raw, size);
                 }
                 catch { /* fall back */ }
             }
@@ -214,11 +223,13 @@ namespace CitaviMcp.AddOn
             }
         }
 
-        private static Bitmap ScaleTo16(Image raw)
+        private static Bitmap ScaleTo16(Image raw) => ScaleTo(raw, 16);
+
+        private static Bitmap ScaleTo(Image raw, int size)
         {
-            var bmp = NewCanvas(16);
+            var bmp = NewCanvas(size);
             using (var g = HighQualityGraphics(bmp))
-                g.DrawImage(raw, new Rectangle(0, 0, 16, 16));
+                g.DrawImage(raw, new Rectangle(0, 0, size, size));
             return bmp;
         }
 
@@ -395,6 +406,96 @@ namespace CitaviMcp.AddOn
                     g.FillPath(body, rect);
                     g.DrawPath(border, rect);
                 }
+            }
+            return bmp;
+        }
+
+        private static Image DrawFulltextSearchIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var ring = new Pen(Color.FromArgb(11, 110, 184), 1.8f))
+            using (var handle = new Pen(Color.FromArgb(7, 75, 130), 2.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.FillEllipse(Brushes.White, 2f, 2f, 8.5f, 8.5f);
+                g.DrawEllipse(ring, 2f, 2f, 8.5f, 8.5f);
+                g.DrawLine(handle, 9.2f, 9.2f, 13.8f, 13.8f);
+            }
+            return bmp;
+        }
+
+        private static Image DrawIndexSelectedIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var pen = new Pen(Color.FromArgb(65, 80, 95), 1.2f))
+            using (var accent = new SolidBrush(Color.FromArgb(22, 163, 74)))
+            {
+                g.FillRectangle(Brushes.White, 2f, 1.5f, 9.5f, 12.5f);
+                g.DrawRectangle(pen, 2f, 1.5f, 9.5f, 12.5f);
+                g.FillEllipse(accent, 8.5f, 8.5f, 6.5f, 6.5f);
+                using (var plus = new Pen(Color.White, 1.4f))
+                {
+                    g.DrawLine(plus, 11.75f, 10f, 11.75f, 13.5f);
+                    g.DrawLine(plus, 10f, 11.75f, 13.5f, 11.75f);
+                }
+            }
+            return bmp;
+        }
+
+        private static Image DrawIndexFilteredIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var fill = new SolidBrush(Color.FromArgb(11, 110, 184)))
+            {
+                g.FillPolygon(fill, new[]
+                {
+                    new PointF(2f, 2.5f),
+                    new PointF(14f, 2.5f),
+                    new PointF(9.3f, 8f),
+                    new PointF(9.3f, 13.5f),
+                    new PointF(6.7f, 12.2f),
+                    new PointF(6.7f, 8f),
+                });
+            }
+            return bmp;
+        }
+
+        private static Image DrawIndexUpdateIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var pen = new Pen(Color.FromArgb(11, 110, 184), 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var fill = new SolidBrush(Color.FromArgb(11, 110, 184)))
+            {
+                g.DrawArc(pen, 2.5f, 2.5f, 11f, 11f, -45f, 250f);
+                g.FillPolygon(fill, new[] { new PointF(12.5f, 2f), new PointF(14f, 6.2f), new PointF(9.8f, 5.2f) });
+            }
+            return bmp;
+        }
+
+        private static Image DrawIndexRebuildIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var pen = new Pen(Color.FromArgb(217, 119, 6), 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var fill = new SolidBrush(Color.FromArgb(217, 119, 6)))
+            {
+                g.DrawArc(pen, 2.5f, 2.5f, 11f, 11f, 0f, 280f);
+                g.FillPolygon(fill, new[] { new PointF(13.8f, 8.2f), new PointF(10.8f, 5.2f), new PointF(10.2f, 9.5f) });
+            }
+            return bmp;
+        }
+
+        private static Image DrawIndexClearIcon()
+        {
+            var bmp = NewCanvas(16);
+            using (var g = HighQualityGraphics(bmp))
+            using (var pen = new Pen(Color.FromArgb(220, 38, 38), 1.8f) { StartCap = LineCap.Round })
+            {
+                g.DrawLine(pen, 3.5f, 3.5f, 12.5f, 12.5f);
+                g.DrawLine(pen, 12.5f, 3.5f, 3.5f, 12.5f);
             }
             return bmp;
         }

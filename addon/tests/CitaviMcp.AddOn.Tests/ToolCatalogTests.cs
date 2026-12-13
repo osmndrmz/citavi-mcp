@@ -10,13 +10,13 @@ namespace CitaviMcp.AddOn.Tests
     public sealed class ToolCatalogTests
     {
         [Fact]
-        public void RegisterAll_RegistersExact84UniqueValidTools()
+        public void RegisterAll_RegistersExact89UniqueValidTools()
         {
             var registry = new ToolRegistry();
             ToolCatalog.RegisterAll(registry);
 
             var tools = registry.All.ToList();
-            Assert.Equal(84, tools.Count);
+            Assert.Equal(89, tools.Count);
 
             var names = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tool in tools)
@@ -71,7 +71,7 @@ namespace CitaviMcp.AddOn.Tests
             var listResp = (JObject)server.Handle(listReq.ToString(), sessionId, out _);
             var tools = listResp["result"]?["tools"] as JArray;
             Assert.NotNull(tools);
-            Assert.Equal(84, tools.Count);
+            Assert.Equal(89, tools.Count);
 
             var unknownReq = new JObject
             {

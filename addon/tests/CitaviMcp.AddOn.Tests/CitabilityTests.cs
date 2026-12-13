@@ -101,5 +101,59 @@ namespace CitaviMcp.AddOn.Tests
                 Thread.CurrentThread.CurrentUICulture = prevUi;
             }
         }
+
+        [Fact]
+        public void Check_SupportsTurkishHeadingsAndDiacritics()
+        {
+            var pages = new JArray
+            {
+                new JObject
+                {
+                    ["page"] = 1,
+                    ["text"] = "Özet\nBu çalışma özet bölümündedir.\n\n1. Giriş\nİstanbul verileri doğrudan ölçüm sonucunu göstermektedir.",
+                },
+                new JObject
+                {
+                    ["page"] = 2,
+                    ["text"] = "Kaynakça\nYılmaz, A. (2022). Deneme çalışması.",
+                },
+            };
+
+            var abstractRes = Citability.Check(pages, "Bu çalışma özet bölümündedir.");
+            Assert.False((bool?)abstractRes["citable"]);
+
+            var bodyRes = Citability.Check(pages, "istanbul verileri doğrudan ölçüm sonucunu göstermektedir.");
+            Assert.True((bool?)bodyRes["citable"]);
+
+            var refRes = Citability.Check(pages, "Deneme çalışması.");
+            Assert.False((bool?)refRes["citable"]);
+        }
+
+        [Fact]
+        public void Check_SupportsLogicalArabicMainTextAndSections()
+        {
+            var pages = new JArray
+            {
+                new JObject
+                {
+                    ["page"] = 1,
+                    ["text"] = "ملخص\nتتناول هذه الدراسة أثر المخطوطات.\n\nالمقدمة\nأظهرت النتائج التجريبية تحسناً ملحوظاً في دقة التحليل.",
+                },
+                new JObject
+                {
+                    ["page"] = 2,
+                    ["text"] = "المراجع\nالعمري، أحمد (2020). دراسة تحليلية.",
+                },
+            };
+
+            var absRes = Citability.Check(pages, "تتناول هذه الدراسة أثر المخطوطات.");
+            Assert.False((bool?)absRes["citable"]);
+
+            var bodyRes = Citability.Check(pages, "اظهرت النتائج التجريبية تحسنا ملحوظا في دقة التحليل");
+            Assert.True((bool?)bodyRes["citable"]);
+
+            var refRes = Citability.Check(pages, "دراسة تحليلية.");
+            Assert.False((bool?)refRes["citable"]);
+        }
     }
 }
