@@ -2,76 +2,74 @@
 
 ## Local development
 
-### MCP server (Python, runs on any operating system)
+Prerequisites: [.NET 8 SDK](https://dotnet.microsoft.com/download) (compiles both `.NET Framework 4.8` projects cleanly on Windows and Linux).
 
-```bash
-cd mcp-server
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -e ".[dev]"
-pytest            # tests against a simulated bridge (tests/conftest.py)
-ruff check . && ruff format --check .
-```
-
-New bridge method? Mirror it in `tests/conftest.py` (`FakeBridge`) and test it.
-
-### Bridge add-on (C#)
-
-Build on Windows with Citavi installed:
+### Build against local Citavi (Windows)
 
 ```powershell
-dotnet build bridge\src\CitaviMcp.Bridge -c Release -p:CitaviDir="C:\Program Files (x86)\Citavi 6\bin"
+# Citavi add-on (CitaviMcp.AddOn.dll)
+dotnet build addon\src\CitaviMcp.AddOn -c Release -p:CitaviDir="C:\Program Files (x86)\Citavi 6\bin"
+
+# Standalone stdio shim (citavi-mcp.exe)
+dotnet build addon\src\CitaviMcp.Stdio -c Release
 ```
 
-Without Citavi (e.g. in CI or on Linux), against placeholder assemblies, for a syntax check only:
+Or build and deploy straight to your running local Citavi installation with [scripts/deploy.ps1](../scripts/deploy.ps1).
+
+### Build & test without Citavi (CI stubs)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-version.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File addon\ci-stubs\build-stubs.ps1 -OutDir addon\ci-stubs\out
+dotnet build addon\src\CitaviMcp.AddOn -c Release -p:CitaviDir="$PWD\addon\ci-stubs\out"
+dotnet run --project addon\tests\CitaviMcp.AddOn.Tests -c Release -p:CitaviDir="$PWD\addon\ci-stubs\out"
+```
+
+On Linux:
 
 ```bash
-bridge/ci-stubs/build-stubs.sh /tmp/citavi-stubs
-dotnet build bridge/src/CitaviMcp.Bridge -c Release -p:CitaviDir=/tmp/citavi-stubs
+bash addon/ci-stubs/build-stubs.sh /tmp/citavi-stubs
+dotnet build addon/src/CitaviMcp.AddOn -c Release -p:CitaviDir=/tmp/citavi-stubs
+dotnet build addon/src/CitaviMcp.Stdio -c Release
 ```
 
-### Structure of the add-on
+### Structure of the solution
 
-| File | Purpose |
+| Path | Purpose |
 |---|---|
-| `Addon.cs` | Entry point, starts the server once per Citavi process |
-| `BridgeServer.cs` | HTTP, token check, error format |
-| `BridgeConfig.cs` | `bridge.json`, log file |
-| `RpcDispatcher.cs` | Method registry, UI thread, lookup helpers (references, categories, persons ...) |
-| `Cv.cs` | Reflection helpers for the Citavi object model |
-| `Serializer.cs` | Citavi objects → JSON |
-| `Handlers/*.cs` | One file per area; new method = `d.Read(...)` or `d.Write(...)` |
+| `addon/src/CitaviMcp.AddOn/Addon.cs` | Add-on entry point + `[assembly: Guid(...)]`, attaches `ToolsMenu`, starts `BridgeServer` |
+| `addon/src/CitaviMcp.AddOn/BridgeServer.cs` | Local `127.0.0.1` HTTP server (`/mcp`, `/rpc`), Bearer auth, `Origin` check |
+| `addon/src/CitaviMcp.AddOn/BridgeConfig.cs` | `%APPDATA%\citavi-mcp\config.json` and `citavi-mcp.log` |
+| `addon/src/CitaviMcp.AddOn/RpcDispatcher.cs` | RPC method registry, UI-thread dispatch (`Control.Invoke`), Citavi lookup helpers |
+| `addon/src/CitaviMcp.AddOn/Cv.cs` | Reflection helpers handling Citavi 6 / 7 differences |
+| `addon/src/CitaviMcp.AddOn/Serializer.cs` | Citavi objects -> JSON serialization |
+| `addon/src/CitaviMcp.AddOn/Handlers/*.cs` | Citavi object-model handlers (`d.Read(...)` / `d.Write(...)`) |
+| `addon/src/CitaviMcp.AddOn/Mcp/McpServer.cs` | JSON-RPC 2.0 MCP server & session handling |
+| `addon/src/CitaviMcp.AddOn/Mcp/Tools/*.cs` | 84 MCP tool definitions & parameter schemas (regenerate [TOOLS.md](TOOLS.md) + `README.md` with `scripts\generate-tools-doc.ps1 -UpdateReadme` after changes) |
+| `addon/src/CitaviMcp.AddOn/Mcp/Logic/*.cs` | Pure C# domain logic (`Citability`, `Crossref`, `BibIo`, `ProjectMerge`) |
+| `addon/src/CitaviMcp.AddOn/ToolsMenu.cs` & `ClientIntegrations.cs` | **Tools > Citavi MCP** menu & AI client auto-configuration |
+| `addon/src/CitaviMcp.AddOn/MenuIcons.cs` & `Assets/Icons/` | Embedded PNG/SVG icons for Citavi menus and MCP `serverInfo.icons` |
+| `addon/src/CitaviMcp.Stdio/Program.cs` | Standalone zero-dependency `citavi-mcp.exe` stdio-to-HTTP shim |
+| `addon/tests/CitaviMcp.AddOn.Tests/` | Zero-dependency C# unit tests covering tool catalog, MCP protocol, logic modules, and client config editing |
 
 ## Looking up the Citavi API
 
-Citavi's object model is not officially documented. If a field or method does not fit:
+Citavi's object model is not formally documented. When adapting handlers:
 
-1. In Claude: *"Describe the Citavi type Reference"* (tool `describe_citavi_type`) or call
-   `debug.describeType` directly from PowerShell (see [INSTALLATION.md](INSTALLATION.md#does-it-work)).
-2. Copy the output into an issue. The fix is derived from it.
+1. Ask your AI client to call `citavi_describe_type` (e.g. `type_name = "Reference"`) or `citavi_find_members`.
+2. Inspect the output against `Cv.cs` to add reflection fallbacks if Citavi 6 and Citavi 7 differ.
 
 ## Bring-up checklist
 
-Go through it with a **test project** (not your real project):
+Run through this checklist on a **test project** (never your thesis/main project):
 
-- [ ] The add-on builds against a real Citavi (`dotnet build`)
-- [ ] Citavi starts without an error message, `bridge.json` and `bridge.log` exist
-- [ ] `citavi_status` returns the project name
-- [ ] `list_reference_types` returns reference types
-- [ ] `create_reference` (book with author, publisher, place, year, category) → appears in Citavi immediately, no `warnings`
-- [ ] `import_reference_by_doi` with `10.1038/nature14539` → journal article with the periodical "Nature"
-- [ ] `search_references` finds the reference
-- [ ] `create_category` "Test > Subcategory" → hierarchy is correct
-- [ ] `assign_categories` / `assign_keywords` on a reference
-- [ ] `create_knowledge_item` (direct, with page and category) → visible in the knowledge organizer
-- [ ] `attach_file` with `copy` → PDF in the attachments folder and visible as a location, can be opened
-- [ ] `get_citation_style`, `list_citation_styles`, `set_citation_style`
-- [ ] Close and reopen Citavi → all changes saved
-
-Additionally with a **cloud project**:
-
-- [ ] Local and cloud project open at the same time → `list_open_projects` shows both, `isCloud` is correct
-- [ ] `select_project` on the cloud project → `create_reference` appears on a second computer after sync
-- [ ] Upload a PDF on computer B → on computer A `list_attachments(only_missing=True)` shows the file as `cloud`
-- [ ] `download_attachments` → status `downloaded`, the file is in the target folder and opens
-- [ ] If `not_available`: run `find_citavi_members` with the pattern `Download` and put the output into the issue
-- [ ] With `readOnly: true`, write commands are rejected
+- [ ] Add-on and stdio shim build with 0 warnings against local Citavi
+- [ ] `dotnet run --project addon/tests/CitaviMcp.AddOn.Tests -c Release` passes
+- [ ] Citavi starts cleanly; `%APPDATA%\citavi-mcp\config.json` and `citavi-mcp.log` exist
+- [ ] **Tools > Citavi MCP** appears in Citavi and shows **Status**, **Copy MCP URL**, **Add/Update** for installed AI clients
+- [ ] `citavi_status` returns the real `citaviVersion`, `addonVersion`, and active project name
+- [ ] `citavi_list_reference_types`, `citavi_create_reference`, `citavi_import_reference_by_identifier` (`10.1038/nature14539`), `citavi_search_references` succeed
+- [ ] `citavi_create_category`, `citavi_assign_categories`, `citavi_assign_keywords`, `citavi_create_knowledge_item` reflect immediately in Citavi UI
+- [ ] `citavi_attach_file`, `citavi_get_pdf_text`, `citavi_check_citability`, `citavi_highlight_in_pdf` work cleanly
+- [ ] Close and reopen Citavi -> changes persist; test `readOnly: true` blocks writes
+- [ ] On cloud projects: `citavi_list_open_projects` detects `isCloud`, `citavi_list_attachments(only_missing=true)` and `citavi_download_attachments` work

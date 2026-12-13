@@ -1,100 +1,43 @@
 # Architecture
 
-## Goal
+For why `citavi-mcp` moved from an external Python MCP server to a native C# MCP add-on + standalone `.NET 4.8` stdio shim, see [ADR 0002](adr/0002-native-csharp-mcp-and-stdio-shim.md).
 
-Claude should be able to do everything you do in Citavi by clicking, in the background while Citavi is
-running. Changes should be visible in the Citavi interface immediately and must not bypass Citavi's own
-mechanisms (saving, undo, cloud synchronization).
+## Overview
+
+```
+AI Client (Claude Desktop, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf)
+   │
+   ├── stdio JSON-RPC 2.0 ──▶ citavi-mcp.exe (.NET 4.8) ──┐
+   │                                                      │  POST /mcp, DELETE /mcp
+   └── Streamable HTTP ───────────────────────────────────┴─▶ 127.0.0.1:8765 (Bearer token)
+                                                              │
+                                                     CitaviMcp.AddOn.dll (inside Citavi.exe)
+                                                       ├─ BridgeServer (HttpListener)
+                                                       ├─ McpServer + 84 Tools + Logic/*
+                                                       ├─ RpcDispatcher (Control.Invoke)
+                                                       └─ Tools > Citavi MCP Menu & Icons
+```
 
 ## Components
 
-```
-┌───────────────────────── Your Windows computer ────────────────────────┐
-│                                                                        │
-│  Claude Desktop / Claude Code                                          │
-│        │ starts it as a subprocess, speaks MCP over stdin/stdout       │
-│        ▼                                                               │
-│  citavi-mcp (Python)                                                   │
-│   • describes the tools for Claude (names, parameters, help texts)     │
-│   • convenience functions, e.g. resolving a DOI via Crossref           │
-│        │ HTTP POST http://127.0.0.1:8765/rpc                           │
-│        │ Header: Authorization: Bearer <token from bridge.json>        │
-│        ▼                                                               │
-│  Citavi.exe                                                            │
-│   └─ CitaviMcp.Bridge.dll (add-on)                                     │
-│       • local HTTP server, loopback only                               │
-│       • runs every command on Citavi's UI thread                       │
-│       • accesses the project through the Citavi object model          │
-└────────────────────────────────────────────────────────────────────────┘
-```
+### 1. Citavi Add-on (`addon/src/CitaviMcp.AddOn`)
+Loaded into Citavi as a `.NET Framework 4.8` WinForms add-on (or via `MacroEntry.Start()` in restricted environments). `[assembly: Guid(...)]` is required by Citavi 6 for hosting-form discovery.
 
-| Component | Language | Location in the repo | Runs in |
-|---|---|---|---|
-| Bridge add-on | C#, .NET Framework 4.8 | `bridge/src/CitaviMcp.Bridge` | Citavi process |
-| MCP server | Python ≥ 3.10 | `mcp-server/src/citavi_mcp` | own process, started by Claude |
-| Shared configuration | JSON | `%APPDATA%\citavi-mcp\bridge.json` | created by the add-on on first start |
+- **`Addon.cs` / `MacroEntry.cs`:** Lifecycle entry points; start the `BridgeServer` singleton once per Citavi process, attach `ToolsMenu` to project forms, and read `BridgeConfig`.
+- **`BridgeServer.cs`:** `HttpListener` bound exclusively to `127.0.0.1` (default port `8765`), enforcing Bearer token auth and local `Origin` header validation. Routes `POST /mcp` and `DELETE /mcp` to `McpServer`, and `POST /rpc` directly to `RpcDispatcher`.
+- **`Mcp/McpServer.cs`:** Stateless/session-tracked JSON-RPC 2.0 MCP server supporting protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, and `2024-11-05`. Delivers embedded `docs/CITATION-RULES.md` + workflow guidance in `initialize.instructions` and embedded brand icons in `serverInfo.icons`.
+- **`Mcp/Tools/*.cs` & `Mcp/Logic/*.cs`:** Implements all 84 MCP tools natively in C#, including PDF citability enforcement (`Citability.cs`), Crossref metadata lookup (`Crossref.cs`), RIS/BibTeX parsing & export (`BibIo.cs`), and project comparison/merge (`ProjectMerge.cs`).
+- **`RpcDispatcher.cs` + `Handlers/*.cs`:** Marshals all Citavi object-model operations onto Citavi's WinForms UI thread (`Control.Invoke`, configurable via `uiTimeoutSeconds`, default `300`). `Cv.cs` handles Citavi 6 vs Citavi 7 API differences via reflection.
+- **`ToolsMenu.cs` + `ClientIntegrations.cs` + `MenuIcons.cs`:** Adds **Tools > Citavi MCP** across Citavi's workspaces (`ReferenceEditor`, `KnowledgeOrganizer`, `TaskPlanner`) to inspect add-on status, copy the `/mcp` URL, open `config.json` / `citavi-mcp.log`, and detect + Add/Update/Remove installed AI clients in user-space configs.
 
-## Important design decisions
+### 2. Standalone Stdio Shim (`addon/src/CitaviMcp.Stdio` -> `citavi-mcp.exe`)
+A ~12 KB `.NET Framework 4.8` console executable using only BCL `System.Web.Script.Serialization` and `HttpWebRequest` (zero third-party DLLs):
+- Configures BOM-less UTF-8 `stdin`/`stdout` (required by strict Node/JSON-RPC MCP hosts such as Claude Desktop).
+- Reads `port` and `token` from `%APPDATA%\citavi-mcp\config.json` (with Store/MSIX `%USERPROFILE%\AppData\Roaming\citavi-mcp\config.json` fallback and `CITAVI_MCP_CONFIG` override).
+- Auto-starts Citavi if needed (unless `CITAVI_AUTOSTART=0`), forwards newline-delimited JSON-RPC 2.0 messages to `POST /mcp`, tracks `Mcp-Session-Id`, and sends `DELETE /mcp` on shutdown.
 
-**Add-on instead of direct database access.** Local Citavi projects are SQLite files. Writing into them
-directly while Citavi is open would bypass Citavi's cache and can corrupt the project. Cloud projects have
-no local file at all. An add-on, in contrast, works with exactly the objects the user interface uses.
-Details: [ADR 0001](adr/0001-addon-bridge-and-mcp.md).
+## Thread & security model
 
-**UI thread.** Citavi's object model is not thread-safe. Every command is therefore executed on the UI thread
-via `Form.Invoke`. Consequence: an open modal dialog in Citavi can delay commands; the MCP server then reports
-a timeout after 30 s.
-
-**Reflection instead of fixed types.** Citavi has no officially documented add-on API, and the internal API
-differs between versions. Apart from the entry point (`CitaviAddOn<MainForm>`), the add-on therefore
-accesses everything through reflection (`Cv.cs`). Advantage: the add-on can always be built; if a field is
-missing in a Citavi version, there is an understandable error message or a warning instead of a crash.
-With the tool `describe_citavi_type` the real API can be inspected on site.
-
-**Warnings instead of aborting.** When a reference is created, all fields are set individually. If one field
-fails, the reference is still created and the response contains `warnings`. Claude should report these to
-the user.
-
-**Active project.** If several projects are open, the bridge works with the window that was active last.
-
-**Start without a project.** Citavi creates the add-on when the program starts. The bridge starts then and
-uses the start window as the target for `Invoke`. This lets Claude open projects with `projects.open`
-without anyone clicking (`Program.OpenProjectAsync` with the `ConnectionString` from `KnownProjects`). New
-project windows are detected when they open (`OnHostingFormLoaded` and `Application.OpenForms`).
-
-## Cloud projects
-
-Citavi Cloud projects have no local project file and Citavi offers no public cloud API. The add-on solves
-this by working **inside the desktop app**: when a cloud project is open, the add-on sees the same object
-model as with a local project. Citavi synchronizes changes with the cloud itself, using the user's login.
-
-**Several projects:** The add-on remembers all open project windows. Every request can choose a project by
-name through the field `project` (MCP tool `select_project`); otherwise the most recently active window is used.
-
-**Attachments from the cloud:** Files uploaded from other computers or by other people are normally only
-downloaded by Citavi when they are opened. `attachments.download` runs in two steps:
-
-1. *UI thread:* For each missing attachment, Citavi is asked to download it. The exact method is
-   undocumented; the add-on searches via reflection for `Download*` methods on `Location`/`LinkedResource`
-   and matching extension methods, and logs what it tried.
-2. *Worker thread:* Wait for the downloads (without blocking Citavi), resolve the paths again and copy the
-   files to the target folder.
-
-If Citavi does not deliver a file, the tool reports `not_available` with diagnostics. With
-`debug.findMembers` (tool `find_citavi_members`, e.g. pattern "Download") the matching Citavi method can be
-found on site and then built in permanently.
-
-## Security
-
-- The HTTP server listens only on `localhost`/`127.0.0.1` and rejects other addresses.
-- Every call needs the random token from `bridge.json` (256 bit, created at first start). This stops other
-  programs or web pages in the browser from accessing Citavi unnoticed.
-- `"readOnly": true` in `bridge.json` blocks all write commands.
-- Deleting requires `confirm=true` and only happens after the user agrees.
-
-## Limits
-
-- Works only with the **Windows desktop version** of Citavi (local and cloud projects), not with Citavi Web.
-- Citavi must be running with the project open (minimized is enough).
-- Downloading cloud attachments is unverified (see above).
-- The bridge is written for Citavi 6. Citavi 7 should work largely the same but has not been verified.
+- Citavi's object model is single-threaded WinForms STA; every Citavi read or write runs via `Control.Invoke` on a host form or desktop dispatch control.
+- Pure computational logic (`Citability`, `BibIo`, `Crossref`, `ProjectMerge`) runs off the UI thread before dispatching Citavi mutations.
+- No secrets are logged (`citavi-mcp.log`), non-local origins are denied (`403`), and `readOnly: true` in `config.json` rejects all `Write`/`Destroy` actions (`403 read_only`).

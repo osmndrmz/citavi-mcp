@@ -1,29 +1,20 @@
-## What is this about?
+## Summary
 
-<!-- Briefly: what changes and why. -->
+<!-- What changed and why? -->
 
-Closes #
+## Area
 
-## Type of change
+- [ ] Citavi add-on (`addon/src/CitaviMcp.AddOn`)
+- [ ] Stdio shim (`addon/src/CitaviMcp.Stdio`)
+- [ ] Unit tests (`addon/tests/CitaviMcp.AddOn.Tests`)
+- [ ] Scripts / packaging (`scripts/`)
+- [ ] Documentation (`docs/`, `README.md`)
 
-- [ ] New feature (`feat`)
-- [ ] Bug fix (`fix`)
-- [ ] Documentation (`docs`)
-- [ ] Other (`chore`, `refactor`, `test`, `ci`)
+## Checks before opening
 
-## Affected parts
-
-- [ ] Bridge add-on (C#)
-- [ ] MCP server (Python)
-- [ ] Docs / scripts
-
-## How was it tested?
-
-- [ ] Automatic tests (CI green)
-- [ ] Tested on a real Citavi (version: ...)
-- [ ] Not yet tested on a real Citavi → label `needs-citavi-test`
-
-## Checklist
-
-- [ ] `CHANGELOG.md` updated under *Unreleased*
-- [ ] Docs updated (README, `docs/BRIDGE-PROTOCOL.md` for new methods)
+- [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-version.ps1` passes
+- [ ] `dotnet build addon/src/CitaviMcp.AddOn -c Release` and `dotnet build addon/src/CitaviMcp.Stdio -c Release` pass with zero warnings/errors
+- [ ] `dotnet run --project addon/tests/CitaviMcp.AddOn.Tests -c Release` passes
+- [ ] Tool annotations updated (`ToolHints.Read` / `Write` / `Destroy` / `WriteOnline`) and `confirm=true` enforced for destructive actions
+- [ ] No hardcoded tokens, paths, or private files added (`.gitignore` respected)
+- [ ] `CHANGELOG.md` updated under `[Unreleased]`

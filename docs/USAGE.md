@@ -1,87 +1,53 @@
-# Usage: how to work with Claude and Citavi
+# Usage Examples
 
-## The principle in one sentence
+Once Citavi is open and connected to your AI client via **Tools > Citavi MCP**, you can talk to your Citavi library in natural language.
 
-Citavi runs on your Windows computer, Claude (the desktop app or Claude Code **on the same computer**) gets
-access to it through the add-on, and you tell Claude in plain language what should happen in Citavi.
+> Looking for exact tool parameters, defaults, and modes? See the full **[MCP Tools Reference (84 Tools)](TOOLS.md)**.
 
-```
-You ──chat──► Claude Desktop ──► citavi-mcp ──► add-on in Citavi ──► local project or cloud project
-```
+## Quick menu actions inside Citavi
 
-## One-time setup
+Under **Tools > Citavi MCP** in any Citavi project window:
+- **Status:** Displays Citavi version, add-on version (`by Osman Durmaz`), HTTP endpoint (`127.0.0.1:8765`), and currently open project(s).
+- **Copy MCP URL:** Copies `http://127.0.0.1:8765/mcp` to the clipboard for Streamable HTTP clients.
+- **Open config.json / citavi-mcp.log / Data folder:** Quick access to settings (`readOnly`, `port`, `uiTimeoutSeconds`, `downloadFolder`, `citationStyleFolders`, `autostartProjects`) and diagnostics.
+- **Detected AI Clients:** One-click **Add**, **Update**, or **Remove** for Claude Desktop, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, and Windsurf.
 
-1. Install according to [INSTALLATION.md](INSTALLATION.md) (one script, about 10 minutes).
-2. Restart Claude Desktop. Under *Settings > Developer* (or in the tools menu of the chat input field) the
-   server **citavi** appears.
+---
 
-## Every time
+## Example prompts
 
-1. **Start Citavi and open the project**, local or cloud. Citavi may run minimized in the background.
-2. Open **Claude Desktop** and get going. At the first tool call, Claude asks whether it may use the tool.
-   For read tools you can choose *Always allow*; for write tools, confirming each call is worthwhile at first.
+### 1. Check status and open projects
+> "Check Citavi status and list all open and known projects."
 
-> This connection only works from Claude **on your computer**. A Claude session in the cloud cannot reach
-> your Citavi.
+Uses `citavi_status` and `citavi_list_open_projects` (even from Citavi's start window) and switches active targets via `citavi_select_project` or `citavi_open_project`.
 
-## Examples of what you can say
+### 2. Import literature by DOI or BibTeX/RIS
+> "Import `10.1038/nature14539` into my active project under category `Methods > Foundation Models` and check for duplicates first."
 
-**Connection and overview**
-- "Check the connection to Citavi."
-- "Which projects are open in Citavi?" → "Work with the project *Thesis Cloud*."
+Uses `citavi_find_duplicates` / `citavi_search_references` and `citavi_import_reference_by_identifier` (or `citavi_import_file` for `.bib`/`.ris` files).
 
-**References**
-- "Import the DOI 10.1016/j.procir.2021.11.123 and file it under Chapter 2 > Variant management."
-- "Create the book *Production Management* by Günther Schuh, Springer, Berlin 2012."
-- "Find all references by Schuh after 2015 and show me the list."
-- "Add the keyword *complexity costs* to the reference *…*."
+### 3. Read a PDF cleanly and cite with highlight + citability check
+> "Read pages 1–5 of the attached PDF for Miller (2024), find the main experimental result, verify it passes citability rules, and create an indirect quotation highlighted in the PDF."
 
-**Knowledge items and categories**
-- "For *Schuh 2012*, create a verbatim quotation from page 45: '…', core statement 'Variety drives overhead costs', category *Chapter 1 > Cost effects*."
-- "Create the categories *Chapter 2 > Measures > Design* and *Chapter 2 > Measures > Process*."
-- "File all knowledge items containing the word *platform* under the category *Chapter 2 > Measures*."
+1. `citavi_get_pdf_text` extracts the pages with printed page labels.
+2. `citavi_check_citability` verifies the passage is in the main text and has no secondary citation.
+3. `citavi_create_knowledge_item` saves the quotation with its printed page number and highlights the passage in Citavi's PDF viewer (`citavi_highlight_in_pdf`).
 
-**PDFs**
-- "Attach C:\Users\&lt;name&gt;\Downloads\paper.pdf to the reference *…*."
-- "Which PDFs in the cloud project are missing on this computer?"
-- "Download all PDFs from the category *Chapter 1* and save them in D:\Thesis\Literature\Chapter1."
-- "Download all PDFs my colleague uploaded, with the file names *Author Year - Title*."
+### 4. Reorganize categories & audit missing PDFs
+> "Show everything currently in `Draft > Old Notes`, move `Draft > Old Notes` under `Chapter 2`, and list all cloud references whose PDFs are not downloaded yet."
 
-**Citation style**
-- "Which citation style is set?" / "Switch to the style *APA 7th*." (experimental)
+Uses `citavi_list_category_contents`, `citavi_move_category`, `citavi_list_attachments(only_missing=true)`, and `citavi_download_attachments`.
 
-## Cloud projects
+### 5. Compare and merge another project cleanly
+> "Compare `AssistantProject` against my main project and propose a category mapping before doing a dry-run merge."
 
-- The add-on works with **local and cloud projects** alike, as long as the project is open in the Citavi
-  desktop app. You must be signed in to Citavi with your Citavi account and be a member of the cloud project.
-- New references, knowledge items and attachments that Claude creates are synchronized to the cloud by Citavi
-  as usual.
-- **PDFs from other computers or people:** Citavi normally only downloads cloud attachments when they are
-  opened. `download_attachments` asks Citavi to do it right away and then copies the file to your target
-  folder. Result per file:
-  - `downloaded`: was only in the cloud, now local
-  - `copied`: was already local, was copied
-  - `already_there`: already identical in the target folder
-  - `not_available`: Citavi did not deliver the file. Open the PDF once in Citavi (Citavi then downloads
-    it) and repeat the command. Please post the message in an issue so the automation can be improved.
-- Default target folder: `Documents\citavi-mcp\Downloads`. Change it in
-  `%APPDATA%\citavi-mcp\bridge.json`, e.g. `"downloadFolder": "D:\\Thesis\\Literature"`.
-- **Not possible:** access to cloud projects without the Citavi app running. Citavi offers no official
-  interface for that. *Citavi Web* (browser only) is not supported either.
+Uses `citavi_compare_projects` followed by `citavi_merge_project(dry_run: true)`.
 
-## Good habits
+### 6. Work with the open Word document
+> "Check the paragraph I selected in Word and suggest which of my Citavi knowledge items support it; then insert a citation for the best match."
 
-- **Back up** before bigger actions (Citavi: *File > Create backup*). For cloud projects, Citavi also provides
-  its own backups.
-- **Search first, then create** ("Does the reference already exist?"). Claude is instructed to check for
-  duplicates.
-- **Take warnings seriously.** If Claude reports `warnings`, something was only partly taken over.
-- Allow reading only: `"readOnly": true` in `bridge.json` (downloads remain allowed because they do not
-  change the project).
+1. `citavi_word_get_selection` reads the selection, its paragraph, and existing Citavi citations.
+2. `citavi_word_cited_items` lists what the document already cites; match the claim against uncited knowledge items.
+3. `citavi_word_insert` inserts the chosen source as a real Citavi citation (or `citavi_word_insert_text` for text plus citation).
 
-## If something does not work
-
-1. "Check the connection to Citavi." The error message usually already says what the cause is.
-2. The *Troubleshooting* table in [INSTALLATION.md](INSTALLATION.md).
-3. Open an issue (template *Report a bug*) with the message and the last lines of
-   `%APPDATA%\citavi-mcp\bridge.log`.
+The Word Add-In must be running; `citavi_word_status` confirms the connection. If the document is not open in Word, use `citavi_docx_inspect` (offline `.docx` analysis) and `citavi_docx_audit` (broken citations, uncited sources, missing metadata vs. the open project).

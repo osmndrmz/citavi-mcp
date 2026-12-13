@@ -5,34 +5,32 @@ versioning after [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.5.0] - 2026-12-13
-
-First release as **citavi-mcp**.
+### Added
+- Native **Tools > Citavi MCP** submenu inside Citavi project windows (`ToolsMenu.cs`, `ClientIntegrations.cs`) with auto-detection and one-click Add/Update/Remove for installed AI clients (Claude Desktop including Store/MSIX, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf).
+- Custom embedded PNG/SVG icon assets (`Assets/Icons/`, `MenuIcons.cs`) exposed both in Citavi's **Tools > Citavi MCP** menu and in MCP `serverInfo.icons`.
+- Standalone zero-dependency `.NET Framework 4.8` stdio shim `citavi-mcp.exe` (`addon/src/CitaviMcp.Stdio`) with BOM-less UTF-8 stdio, Citavi auto-start, MSIX `%APPDATA%` fallback, and `DELETE /mcp` cleanup.
+- Microsoft Word integration (9 tools, `Mcp/Tools/WordTools.cs`, `Handlers/WordHandlers.cs`, `Mcp/Logic/DocxCitaviReader.cs`): live status, cited/uncited items, citation insertion, and bibliography details through the official Citavi Word Add-In (`WordAddInBridge`); live Word COM reading and text+citation insertion (`citavi_word_get_selection`, `citavi_word_get_outline`, `citavi_word_insert_text`, Track Changes compatible); and offline `.docx` inspection/audit without Word (`citavi_docx_inspect`, `citavi_docx_audit` — broken citations, uncited references, missing metadata).
+- All 84 MCP tools implemented natively inside `CitaviMcp.AddOn.dll` (`Mcp/Logic/Citability.cs`, `Crossref.cs`, `BibIo.cs`, `ProjectMerge.cs`, and `Mcp/Tools/*.cs`).
+- Zero-dependency C# unit test suite (`addon/tests/CitaviMcp.AddOn.Tests`) and PowerShell build/stub/install helpers (`addon/ci-stubs/build-stubs.ps1`, `scripts/check-version.ps1`, `scripts/install-macro.ps1`).
+- Generated [docs/TOOLS.md](docs/TOOLS.md) (all 84 MCP tools with parameters, defaults, enums, and mode badges) and [`scripts/generate-tools-doc.ps1`](scripts/generate-tools-doc.ps1), plus enriched `README.md` tool tables.
+- [ADR 0002](docs/adr/0002-native-csharp-mcp-and-stdio-shim.md) documenting the native C# architecture.
 
 ### Changed
-- Project renamed to citavi-mcp: add-on `CitaviMcp.Bridge`, settings folder `%APPDATA%\citavi-mcp`, default
-  download folder `Documents\citavi-mcp\Downloads`, packages `citavi-mcp-<version>-AddOn.zip` and `-Macro.zip`.
-- Everything is in English now: code messages, tool descriptions and instructions for Claude, documentation,
-  scripts, issue and pull request templates. Installation options are called A, B and C.
-- Setup script is `setup.py` (`--mode macro|user`, `--no-claude`), started through `Setup.cmd` and `Connect-Claude.cmd`.
-- Citation rules are in `docs/CITATION-RULES.md` and no longer refer to a specific thesis project. They recognize
-  English and German papers.
-- One version number: the MCP server reads it from `citavi_mcp.__version__`.
+- Fixed `citavi_status` and status dialog to report the true Citavi application version (`citaviVersion`), separate `addonVersion`, and attribution (`Osman Durmaz`), and removed legacy `"bridge"` terminology from UI surfaces.
+- Standardized all 84 MCP tool identifiers on the `citavi_` prefix (`citavi_*`) to prevent naming collisions alongside other MCP servers.
+- MCP server identity reported as `"Citavi"` (`serverInfo.name` and client configuration key).
+- Updated build, install, IT offline bundle, macro setup, CI workflows, and all documentation for zero-Python 2-file deployment (`CitaviMcp.AddOn.dll` + `citavi-mcp.exe`).
+- Settings and log files standardized on `%APPDATA%\citavi-mcp\config.json` and `citavi-mcp.log`.
 
 ### Removed
-- Screenshots of the macro guide (they showed a localized Citavi and local names); the guide is text-only until
-  new screenshots are made.
+- Removed the legacy Python MCP server (`mcp-server/`), Python wheelhouse build/install steps, `scripts/setup.py`, `scripts/Connect-Claude.cmd`, and `scripts/check_version.py`.
 
-### Functionality
-- Citavi add-on with a local HTTP server (localhost only, token) inside the Citavi process; MCP server for Claude
-  with 75 tools.
-- References, categories, keywords, groups, knowledge items with highlights in the PDF, thoughts, tasks,
-  attachments (including cloud PDFs from other people/computers), citation style, duplicate check and merge,
-  taking over another project with a category mapping, RIS/BibTeX import and export, cross-references,
-  knowledge organizer, saved searches, maintaining lists of persons, periodicals, publishers and series.
-- Opening and creating local and cloud projects without a click; the MCP server starts Citavi itself if it is not
-  running (`CITAVI_AUTOSTART=0` turns this off).
-- Citation rules enforced automatically: main text only, no abstract, no sentence backed by another source.
-- Read-only mode (`"readOnly": true` in `bridge.json`); deleting and merging need `confirm=true`.
-- Three installation options with ready-made packages: add-on on your own computer, add-on on a work computer
-  (installed by IT, offline, SHA256-checked), Citavi macro.
+## [0.5.0] - 2026-12-13
+
+### Added
+- Duplicate detection and merge: `references.duplicates` (Citavi's comparer) and `references.merge` (`confirm=true`, clones knowledge items, attachments and tasks, deletes duplicates only when Citavi's copy count matches).
+- Knowledge item and PDF tools (`knowledge_items.*`, `attachments.*`, `pdf.text`, `pdf.findText`, `pdf.highlight`, `check_citability`, cross-references, project merge).
+- Standalone IT offline bundle (`it-install.ps1`) and user-space macro package (`Setup.cmd`, `StartCitaviMcp.cs`).
+
+### Changed
+- Hardened `citavi_mcp` against edge cases in cloud projects, PDF coordinate encoding, and large knowledge-item lists.

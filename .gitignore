@@ -1,20 +1,9 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-dist/
-build/
-
 # .NET
 bin/
 obj/
-bridge/out/
-bridge/ci-stubs/bin-stub/
-bridge/ci-stubs/out/
+addon/out/
+addon/ci-stubs/bin-stub/
+addon/ci-stubs/out/
 *.user
 .vs/
 
@@ -26,7 +15,8 @@ Thumbs.db
 !.vscode/extensions.json
 
 # Local secrets / config
-bridge.json
+config.json
+citavi-mcp.log
 .env
 
 # Unedited screenshots (may contain local names)

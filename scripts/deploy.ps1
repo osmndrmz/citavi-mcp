@@ -18,8 +18,11 @@ $repo = Split-Path -Parent $PSScriptRoot
 $addons = Join-Path (Split-Path -Parent $CitaviDir) 'AddOns'
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { $env:PATH = "$env:ProgramFiles\dotnet;$env:PATH" }
 
-dotnet build (Join-Path $repo 'bridge\src\CitaviMcp.Bridge') -c Release -o (Join-Path $repo 'bridge\out') "-p:CitaviDir=$CitaviDir" --nologo -v q
-if ($LASTEXITCODE -ne 0) { throw "Build failed." }
+dotnet build (Join-Path $repo 'addon\src\CitaviMcp.AddOn') -c Release -o (Join-Path $repo 'addon\out') "-p:CitaviDir=$CitaviDir" --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "AddOn build failed." }
+
+dotnet build (Join-Path $repo 'addon\src\CitaviMcp.Stdio') -c Release -o (Join-Path $repo 'addon\out') --nologo -v q
+if ($LASTEXITCODE -ne 0) { throw "Stdio build failed." }
 
 $citavi = Get-Process Citavi -ErrorAction SilentlyContinue
 if ($citavi) {
@@ -33,10 +36,11 @@ if ($citavi) {
     if (-not $citavi.HasExited) { throw "Citavi did not close (open dialog?)." }
 }
 
-Copy-Item -Force (Join-Path $repo 'bridge\out\CitaviMcp.Bridge.dll') $addons
-Write-Host "Add-on copied to $addons"
+Copy-Item -Force (Join-Path $repo 'addon\out\CitaviMcp.AddOn.dll') $addons
+Copy-Item -Force (Join-Path $repo 'addon\out\citavi-mcp.exe') $addons
+Write-Host "Add-on and citavi-mcp.exe copied to $addons"
 
 if (-not $NoRestart) {
     Start-Process (Join-Path $CitaviDir 'Citavi.exe')
-    Write-Host "Citavi started. Log: $env:APPDATA\citavi-mcp\bridge.log"
+    Write-Host "Citavi started. Log: $env:APPDATA\citavi-mcp\citavi-mcp.log"
 }

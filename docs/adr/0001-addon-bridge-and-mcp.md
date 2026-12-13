@@ -1,6 +1,6 @@
 # ADR 0001: Citavi add-on as a bridge, MCP server as the interface to Claude
 
-- **Status:** accepted
+- **Status:** superseded by [ADR 0002](0002-native-csharp-mcp-and-stdio-shim.md)
 - **Date:** 2026-11-02
 
 > ADR = Architecture Decision Record. A short note on *why* something is built the way it is. New
