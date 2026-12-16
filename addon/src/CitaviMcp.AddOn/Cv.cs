@@ -97,6 +97,7 @@ namespace CitaviMcp.AddOn
             var underlying = Nullable.GetUnderlyingType(target) ?? target;
             if (underlying.IsEnum) return Enum.Parse(underlying, value, true);
             if (underlying == typeof(int)) return int.Parse(value);
+            if (underlying == typeof(short)) return short.Parse(value);
             if (underlying == typeof(bool)) return bool.Parse(value);
             if (underlying == typeof(double)) return double.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
             if (underlying == typeof(DateTime)) return DateTime.Parse(value, System.Globalization.CultureInfo.InvariantCulture);

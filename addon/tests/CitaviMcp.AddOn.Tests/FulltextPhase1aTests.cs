@@ -231,11 +231,11 @@ namespace CitaviMcp.AddOn.Tests
         }
 
         [Fact]
-        public void KnowledgeTool_ExposesIfHighlightFailsSchemaAndKeeps89Tools()
+        public void KnowledgeTool_ExposesIfHighlightFailsSchemaAndKeeps93Tools()
         {
             var registry = new ToolRegistry();
             ToolCatalog.RegisterAll(registry);
-            Assert.Equal(89, registry.All.Count());
+            Assert.Equal(93, registry.All.Count());
 
             Assert.True(registry.TryGet("citavi_create_knowledge_item", out var tool));
             var prop = tool.InputSchema["properties"]?["if_highlight_fails"] as JObject;

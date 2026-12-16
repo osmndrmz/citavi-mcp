@@ -186,7 +186,7 @@ namespace CitaviMcp.AddOn
                     jsonRootKey: "mcpServers"),
                 new McpClientInfo(
                     id: "codex",
-                    displayName: "Codex",
+                    displayName: "OpenAI Codex",
                     configPath: Path.Combine(home, ".codex", "config.toml"),
                     isInstalled: codexIconExe != null
                         || ExistsOnPath("codex.exe", "codex.cmd", "codex.ps1")

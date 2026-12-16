@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace CitaviMcp.AddOn.Mcp.Tools
@@ -105,6 +107,97 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                         referenceId = P.Str(a, "reference_id"),
                         includeReferences = P.Bool(a, "include_references", false),
                     });
+                });
+
+            r.Add("citavi_suggest_citations_for_text",
+                "Suggests candidate references from the project that could support a given paragraph/sentence. " +
+                "Runs the fulltext index with the text as the query, then groups hits by reference and returns ranked candidates " +
+                "with their top matching passages. Use with citavi_word_get_selection + citavi_word_cited_items for " +
+                "'suggest supporting sources for the paragraph I selected in Word'.",
+                Schema.Object()
+                    .Str("text", "Paragraph or sentence to find supporting references for", required: true)
+                    .StrArray("translations", "Optional translations of the text (for multilingual projects)")
+                    .Str("category", Schema.CategoryPathHelp)
+                    .StrArray("exclude_reference_ids", "References to exclude (e.g. already cited in Word)")
+                    .Str("language", "Filter by detected language (en, tr, ar, de)")
+                    .Int("limit", "Max candidate references to return", min: 1, max: 30, defaultValue: 8)
+                    .Int("passages_per_reference", min: 1, max: 5, defaultValue: 2),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var text = P.Req(a, "text");
+                    if (text.Length < 10) throw new ToolException("'text' is too short (need at least 10 characters).");
+                    var project = ResolveProjectName(ctx);
+                    var limit = P.Int(a, "limit", 8);
+                    var perRef = P.Int(a, "passages_per_reference", 2);
+
+                    var raw = IndexProcessClient.PostJson("/index/search", new
+                    {
+                        project,
+                        query = text,
+                        queries = P.OptStrList(a, "translations"),
+                        category = P.Str(a, "category"),
+                        language = P.Str(a, "language"),
+                        sections = new[] { "main", "knowledge", "abstract" },
+                        limit = Math.Max(50, limit * Math.Max(3, perRef * 2)),
+                        perReferenceLimit = Math.Max(perRef, 3),
+                    }) as JObject;
+
+                    var hits = raw?["hits"] as JArray ?? new JArray();
+                    var exclude = new HashSet<string>(P.OptStrList(a, "exclude_reference_ids") ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+
+                    var grouped = new Dictionary<string, (double Sum, double Max, List<JObject> Passages, string Citation)>(StringComparer.Ordinal);
+                    foreach (var h in hits.OfType<JObject>())
+                    {
+                        var refId = (string)h["referenceId"];
+                        if (string.IsNullOrEmpty(refId) || exclude.Contains(refId)) continue;
+                        var score = (double?)h["score"] ?? 0.0;
+                        var citation = (string)h["shortCitation"];
+                        if (!grouped.TryGetValue(refId, out var g))
+                            g = (0.0, 0.0, new List<JObject>(), citation);
+                        g.Sum += score;
+                        if (score > g.Max) g.Max = score;
+                        if (string.IsNullOrEmpty(g.Citation)) g.Citation = citation;
+                        g.Passages.Add(h);
+                        grouped[refId] = g;
+                    }
+
+                    var candidates = grouped
+                        .OrderByDescending(kv => kv.Value.Max)
+                        .ThenByDescending(kv => kv.Value.Sum)
+                        .Take(limit)
+                        .Select(kv => new JObject
+                        {
+                            ["referenceId"] = kv.Key,
+                            ["shortCitation"] = kv.Value.Citation,
+                            ["score"] = Math.Round(kv.Value.Sum, 3),
+                            ["topScore"] = Math.Round(kv.Value.Max, 3),
+                            ["passageCount"] = kv.Value.Passages.Count,
+                            ["passages"] = new JArray(kv.Value.Passages
+                                .OrderByDescending(p => (double?)p["score"] ?? 0.0)
+                                .Take(perRef)
+                                .Select(p => new JObject
+                                {
+                                    ["chunkId"] = p["chunkId"],
+                                    ["section"] = p["section"],
+                                    ["sourceType"] = p["sourceType"],
+                                    ["pdfPage"] = p["pdfPage"],
+                                    ["printedPage"] = p["printedPage"],
+                                    ["language"] = p["language"],
+                                    ["score"] = p["score"],
+                                    ["secondaryClaim"] = p["secondaryClaim"],
+                                    ["text"] = p["text"],
+                                })),
+                        })
+                        .ToList();
+
+                    return new JObject
+                    {
+                        ["totalHits"] = hits.Count,
+                        ["candidateCount"] = candidates.Count,
+                        ["coverage"] = raw?["coverage"],
+                        ["candidates"] = new JArray(candidates),
+                    };
                 });
 
             r.Add("citavi_index_clear",

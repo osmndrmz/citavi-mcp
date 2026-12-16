@@ -100,7 +100,14 @@ namespace CitaviMcp.AddOn
             return Cached("client:" + client.Id, () =>
                 TryLoadOverrideBitmap16(client.Id)
                 ?? TryExtractAppIcon(client.IconExePath)
-                ?? (client.Id == "gemini_cli" ? DrawGeminiSparkIcon() : DrawTerminalBadgeIcon()));
+                ?? DrawClientFallbackIcon(client.Id));
+        }
+
+        private static Image DrawClientFallbackIcon(string clientId)
+        {
+            if (clientId == "gemini_cli") return DrawGeminiSparkIcon();
+            if (clientId == "codex") return DrawCodexIcon(16);
+            return DrawTerminalBadgeIcon();
         }
 
         private static Image Cached(string key, Func<Image> factory)
@@ -305,6 +312,50 @@ namespace CitaviMcp.AddOn
                     new PointF(6f, 6f),
                 });
                 g.FillPath(brush, path);
+            }
+            return bmp;
+        }
+
+        internal static Bitmap DrawCodexIcon(int size = 16)
+        {
+            var bmp = NewCanvas(size);
+            var s = size / 64f;
+            using (var g = HighQualityGraphics(bmp))
+            {
+                var rect = new RectangleF(2 * s, 2 * s, 60 * s, 60 * s);
+                using (var path = RoundedRect(rect, 14 * s))
+                using (var bg = new LinearGradientBrush(rect, Color.FromArgb(16, 24, 40), Color.FromArgb(31, 41, 55), LinearGradientMode.Vertical))
+                {
+                    g.FillPath(bg, path);
+                }
+
+                float a = 5.2f * s;
+                float r = 7.4f * s;
+                float L = (1.5f * r + 0.5f * a) / 0.8660254f;
+                float startY = a * 0.5773503f;
+                float stroke = Math.Max(1.3f, 3.6f * s);
+
+                using (var pen = new Pen(Color.White, stroke)
+                {
+                    LineJoin = LineJoin.Round,
+                    StartCap = LineCap.Round,
+                    EndCap = LineCap.Round,
+                })
+                {
+                    for (var k = 0; k < 6; k++)
+                    {
+                        var state = g.Save();
+                        g.TranslateTransform(32 * s, 32 * s);
+                        g.RotateTransform(k * 60f);
+                        using (var petalPath = new GraphicsPath())
+                        {
+                            petalPath.AddLine(-a, startY, -a, -L);
+                            petalPath.AddArc(-a, -L - r, 2 * r, 2 * r, 180f, 240f);
+                            g.DrawPath(pen, petalPath);
+                        }
+                        g.Restore(state);
+                    }
+                }
             }
             return bmp;
         }

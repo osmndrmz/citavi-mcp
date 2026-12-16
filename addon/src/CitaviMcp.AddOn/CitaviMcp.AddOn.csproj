@@ -15,12 +15,13 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>CitaviMcp.AddOn</AssemblyName>
     <RootNamespace>CitaviMcp.AddOn</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.5.5</Version>
     <Authors>Osman Durmaz</Authors>
     <Company>osmndrmz</Company>
     <UseWindowsForms>true</UseWindowsForms>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Nullable>disable</Nullable>
+    <AutoBumpVersion Condition="'$(AutoBumpVersion)' == ''">true</AutoBumpVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -81,6 +82,64 @@
   <Target Name="CheckCitaviDir" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(CitaviDir)' == '' Or !Exists('$(CitaviDir)\Citavi.exe')"
            Text="Citavi not found. Pass the bin folder explicitly: dotnet build -p:CitaviDir=&quot;C:\...\Citavi 6\bin&quot;" />
+  </Target>
+
+  <UsingTask TaskName="BumpPatchVersionTask" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <CurrentVersion ParameterType="System.String" Required="true" />
+      <ProjectFiles ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <NewVersion ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Using Namespace="Microsoft.Build.Framework" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var parts = (CurrentVersion ?? "").Trim().Split('.');
+        int major = parts.Length > 0 ? int.Parse(parts[0]) : 0;
+        int minor = parts.Length > 1 ? int.Parse(parts[1]) : 0;
+        int patch = parts.Length > 2 ? int.Parse(parts[2]) : 0;
+        NewVersion = major + "." + minor + "." + (patch + 1);
+
+        var utf8NoBom = new UTF8Encoding(false);
+        var regex = new Regex(@"<Version>[^<]*</Version>");
+        foreach (var item in ProjectFiles)
+        {
+            var path = item.ItemSpec;
+            if (!File.Exists(path)) continue;
+            var text = File.ReadAllText(path, Encoding.UTF8);
+            var updated = regex.Replace(text, "<Version>" + NewVersion + "</Version>", 1);
+            if (!string.Equals(text, updated, StringComparison.Ordinal))
+            {
+                File.WriteAllText(path, updated, utf8NoBom);
+            }
+        }
+        Log.LogMessage(MessageImportance.High, "Version bumped: {0} -> {1}", CurrentVersion, NewVersion);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AutoBumpPatchVersion"
+          BeforeTargets="GetAssemblyVersion;GetAssemblyAttributes;GenerateAssemblyInfo"
+          Condition="'$(AutoBumpVersion)' == 'true' And '$(CI)' != 'true' And '$(DesignTimeBuild)' != 'true' And '$(BuildingProject)' == 'true'">
+    <ItemGroup>
+      <_VersionProjectFile Include="$(MSBuildProjectFullPath)" />
+      <_VersionProjectFile Include="$(MSBuildProjectDirectory)\..\CitaviMcp.Stdio\CitaviMcp.Stdio.csproj" />
+      <_VersionProjectFile Include="$(MSBuildProjectDirectory)\..\CitaviMcp.Index\CitaviMcp.Index.csproj" />
+    </ItemGroup>
+    <BumpPatchVersionTask CurrentVersion="$(Version)" ProjectFiles="@(_VersionProjectFile)">
+      <Output TaskParameter="NewVersion" PropertyName="_BumpedVersion" />
+    </BumpPatchVersionTask>
+    <PropertyGroup>
+      <Version>$(_BumpedVersion)</Version>
+      <VersionPrefix>$(_BumpedVersion)</VersionPrefix>
+      <PackageVersion>$(_BumpedVersion)</PackageVersion>
+      <AssemblyVersion>$(_BumpedVersion).0</AssemblyVersion>
+      <FileVersion>$(_BumpedVersion).0</FileVersion>
+      <InformationalVersion>$(_BumpedVersion)</InformationalVersion>
+    </PropertyGroup>
   </Target>
 
 </Project>

@@ -13,15 +13,48 @@ namespace CitaviMcp.AddOn.Handlers
         public static void Register(RpcDispatcher d)
         {
             d.Write("attachments.add",
-                "Attaches a local file to a reference. Citavi copies it into the project (cloud projects: uploads it). " +
-                "params: referenceId, path, mode (copy|move|link, default copy), notes?",
+                "Attaches a local file to a reference. mode: auto (default; uses config defaultAttachMode or auto-detects per project), link, copy, or move. " +
+                "params: referenceId, path, mode (auto|link|copy|move, default auto), notes?",
                 (ctx, p) =>
                 {
                     var reference = ctx.Reference(P.Req(p, "referenceId"));
                     var source = P.Req(p, "path");
                     if (!File.Exists(source)) throw new BridgeException("not_found", $"File not found: {source}", 404);
-                    var mode = (P.Str(p, "mode") ?? "copy").ToLowerInvariant();
-                    var details = new Dictionary<string, object>();
+
+                    var requestedRaw = P.Str(p, "mode")?.Trim().ToLowerInvariant();
+                    if (!string.IsNullOrEmpty(requestedRaw)
+                        && requestedRaw != "auto"
+                        && requestedRaw != "link"
+                        && requestedRaw != "copy"
+                        && requestedRaw != "move")
+                    {
+                        throw new BridgeException("bad_request", "mode must be one of: auto, link, copy, move.");
+                    }
+
+                    var projectName = Cv.GetString(ctx.Project, "Name");
+                    var configuredDefault = BridgeConfig.ReadDefaultAttachMode(projectName);
+                    var linkedCount = 0;
+                    var copiedCount = 0;
+                    var needsDetect = (string.IsNullOrEmpty(requestedRaw) || requestedRaw == "auto")
+                                      && configuredDefault == "auto"
+                                      && !ctx.IsCloud;
+                    if (needsDetect)
+                    {
+                        (linkedCount, copiedCount) = CountProjectAttachmentStyles(ctx);
+                    }
+
+                    var mode = ResolveAttachMode(requestedRaw, configuredDefault, ctx.IsCloud, linkedCount, copiedCount);
+                    var details = new Dictionary<string, object>
+                    {
+                        ["requestedMode"] = string.IsNullOrEmpty(requestedRaw) ? "auto" : requestedRaw,
+                        ["configuredDefaultMode"] = configuredDefault,
+                        ["resolvedMode"] = mode,
+                    };
+                    if (needsDetect)
+                    {
+                        details["projectLinkedCount"] = linkedCount;
+                        details["projectCopiedCount"] = copiedCount;
+                    }
 
                     // Citavi 6: Location(Reference, LocationType, LinkedResource, string callNumber).
                     // LinkedResource(string path, AttachmentAction, AttachmentNaming) lets Citavi itself copy/move
@@ -38,7 +71,13 @@ namespace CitaviMcp.AddOn.Handlers
                                    ?? throw new BridgeException("api_mismatch", "LinkedResource(string, AttachmentAction, AttachmentNaming) not found.", 500);
                         var ps = ctor.GetParameters();
                         var action = Cv.EnumValue(ps[1].ParameterType, mode == "move" ? new[] { "Move" } : new[] { "Copy" });
-                        var naming = Cv.EnumValue(ps[2].ParameterType, new[] { "Original", "OriginalFileName", "KeepOriginal", "None", "Default" }, fallbackToFirst: true);
+                        var attachNaming = BridgeConfig.ReadDefaultAttachNaming();
+                        var namingCandidates = attachNaming == "auto"
+                            ? new[] { "Auto", "Keep", "Original", "None", "Default" }
+                            : attachNaming == "rename"
+                                ? new[] { "Rename", "Auto", "Keep" }
+                                : new[] { "Keep", "Original", "OriginalFileName", "KeepOriginal", "None", "Default" };
+                        var naming = Cv.EnumValue(ps[2].ParameterType, namingCandidates, fallbackToFirst: true);
                         details["attachmentAction"] = action?.ToString();
                         details["attachmentNaming"] = naming?.ToString();
                         details["attachmentActionValues"] = Enum.GetNames(ps[1].ParameterType);
@@ -53,11 +92,14 @@ namespace CitaviMcp.AddOn.Handlers
                     if (notes != null) Cv.SetFromString(location, "Notes", notes);
                     location = Cv.AddTo(Cv.Get(reference, "Locations"), location);
 
+                    var linkedErr = Cv.GetString(linked, "ErrorMessage");
+                    if (!string.IsNullOrEmpty(linkedErr)) details["linkedResourceError"] = linkedErr;
+
                     return new
                     {
                         attachment = Attachments.Describe(location, reference).ToJson(),
                         details,
-                        note = ctx.IsCloud ? "Cloud project: Citavi uploads the file in the background." : null,
+                        note = ctx.IsCloud && mode != "link" ? "Cloud project: Citavi uploads the file in the background." : null,
                     };
                 });
 
@@ -77,6 +119,85 @@ namespace CitaviMcp.AddOn.Handlers
                     };
                 });
 
+            d.Read("attachments.verify",
+                "Checks whether local/linked attachments still exist on disk and whether cloud attachments are cached locally. " +
+                "params: referenceIds[]?, categoryPath?, onlyBroken=true, onlyPdf=false, limit=2000",
+                (ctx, p) =>
+                {
+                    var infos = Select(ctx, p).ToList();
+                    if (P.Bool(p, "onlyPdf", false)) infos = infos.Where(IsPdf).ToList();
+                    var onlyBroken = P.Bool(p, "onlyBroken", true);
+                    var limit = P.Int(p, "limit", 2000);
+
+                    var items = new List<object>();
+                    var brokenLocal = 0;
+                    var missingCloud = 0;
+                    var ok = 0;
+                    foreach (var info in infos)
+                    {
+                        string status;
+                        string hint = null;
+                        if (info.Storage == "url")
+                        {
+                            status = "url";
+                        }
+                        else if (info.Storage == "linked")
+                        {
+                            if (info.AvailableLocally) { status = "ok"; ok++; }
+                            else
+                            {
+                                status = "broken_link";
+                                hint = "Linked file is missing on disk. Move the PDF back, or re-attach it with citavi_attach_file.";
+                                brokenLocal++;
+                            }
+                        }
+                        else if (info.Storage == "local")
+                        {
+                            if (info.AvailableLocally) { status = "ok"; ok++; }
+                            else
+                            {
+                                status = "missing_from_project";
+                                hint = "Copied PDF is no longer in the project's attachments folder.";
+                                brokenLocal++;
+                            }
+                        }
+                        else if (info.Storage == "cloud")
+                        {
+                            if (info.AvailableLocally) { status = "ok"; ok++; }
+                            else
+                            {
+                                status = "cloud_not_downloaded";
+                                hint = "Cloud attachment not cached locally. Use citavi_download_attachments to fetch it.";
+                                missingCloud++;
+                            }
+                        }
+                        else
+                        {
+                            status = info.AvailableLocally ? "ok" : "unknown";
+                            if (status == "ok") ok++; else brokenLocal++;
+                        }
+
+                        if (onlyBroken && status == "ok") continue;
+                        if (onlyBroken && status == "url") continue;
+
+                        var row = info.ToJson();
+                        row["status"] = status;
+                        if (hint != null) row["hint"] = hint;
+                        items.Add(row);
+                        if (items.Count >= limit) break;
+                    }
+
+                    return new
+                    {
+                        projectIsCloud = ctx.IsCloud,
+                        scanned = infos.Count,
+                        ok,
+                        brokenLocal,
+                        missingCloud,
+                        items,
+                    };
+                });
+
             // Does not change the Citavi project, therefore allowed in read-only mode.
             d.Read("attachments.download",
                 "Downloads attachments (Citavi fetches cloud files with your Citavi login) and copies them to a local folder. " +
@@ -92,7 +213,7 @@ namespace CitaviMcp.AddOn.Handlers
 
                     var targetFolder = P.Str(p, "targetFolder") ?? BridgeConfig.Current?.EffectiveDownloadFolder
                                        ?? throw new BridgeException("bad_request", "targetFolder is required.");
-                    var naming = P.Str(p, "naming") ?? "citation";
+                    var naming = BridgeConfig.NormalizeDownloadNaming(P.Str(p, "naming") ?? BridgeConfig.ReadDefaultDownloadNaming());
                     var overwrite = P.Bool(p, "overwrite", false);
                     var timeout = TimeSpan.FromSeconds(P.Int(p, "timeoutSeconds", 300));
 
@@ -203,5 +324,37 @@ namespace CitaviMcp.AddOn.Handlers
 
         private static bool IsPdf(AttachmentInfo i) =>
             (i.FileName ?? i.Address ?? "").EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+        internal static string ResolveAttachMode(string requestedMode, string configuredDefault, bool isCloud, int linkedCount, int copiedCount)
+        {
+            var req = requestedMode?.Trim().ToLowerInvariant();
+            if (req == "link" || req == "copy" || req == "move") return req;
+
+            var cfg = BridgeConfig.NormalizeAttachMode(configuredDefault);
+            if (cfg == "link" || cfg == "copy" || cfg == "move") return cfg;
+
+            if (isCloud) return "copy";
+            return linkedCount > 0 && linkedCount >= copiedCount ? "link" : "copy";
+        }
+
+        private static (int Linked, int Copied) CountProjectAttachmentStyles(CitaviContext ctx)
+        {
+            var linked = 0;
+            var copied = 0;
+            foreach (var r in ctx.References)
+            {
+                foreach (var loc in Attachments.ElectronicLocations(r))
+                {
+                    var rt = Cv.Get(Cv.Get(loc, "Address"), "LinkedResourceType")?.ToString();
+                    if (string.Equals(rt, "AbsoluteFileUri", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(rt, "RelativeFileUri", StringComparison.OrdinalIgnoreCase))
+                        linked++;
+                    else if (string.Equals(rt, "AttachmentFile", StringComparison.OrdinalIgnoreCase)
+                             || string.Equals(rt, "AttachmentRemote", StringComparison.OrdinalIgnoreCase))
+                        copied++;
+                }
+            }
+            return (linked, copied);
+        }
     }
 }

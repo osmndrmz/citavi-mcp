@@ -105,7 +105,7 @@ Response:
 | `knowledgeItems.copyTo` | ✔ | `knowledgeItemIds[]`, `targetReferenceId`, `targetProject?`, copy switches |
 | `thoughts.list` / `.create` | / ✔ | Standalone thoughts (`query?` / `coreStatement`, `text?`, `categories[]`, `keywords[]`, `groups[]`) |
 | `tasks.list` / `.create` / `.update` / `.delete` ⚠ | / ✔ | Project & reference tasks |
-| `attachments.add` | ✔ | `referenceId`, `path`, `mode=copy\|link`, `notes?` |
+| `attachments.add` | ✔ | `referenceId`, `path`, `mode=auto\|link\|copy\|move`, `notes?` |
 | `attachments.list` | | `referenceIds[]?`, `categoryPath?[]`, `query?`, `onlyMissing=false`, `onlyPdf=false`, `limit=500` |
 | `attachments.download` | (file system) | `referenceIds[]?`, `locationIds[]?`, `categoryPath?[]`, `query?`, `targetFolder?`, `naming=citation\|original`, `onlyPdf=true`, `overwrite=false`, `timeoutSeconds=300`, `limit=200` |
 | `pdf.text` | | `referenceId` or `locationId`, `fromPage=1`, `toPage=0`, `maxChars` |

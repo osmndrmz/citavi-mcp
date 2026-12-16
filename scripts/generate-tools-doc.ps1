@@ -64,7 +64,7 @@ $groups = @(
     },
     [ordered]@{
         Title = "References & Identifiers"
-        Tools = @("citavi_list_reference_types", "citavi_search_references", "citavi_get_reference", "citavi_create_reference", "citavi_update_reference", "citavi_import_reference_by_identifier", "citavi_import_reference_by_doi", "citavi_delete_references")
+        Tools = @("citavi_list_reference_types", "citavi_search_references", "citavi_get_reference", "citavi_create_reference", "citavi_update_reference", "citavi_import_reference_by_identifier", "citavi_import_reference_by_doi", "citavi_enrich_reference", "citavi_find_incomplete", "citavi_delete_references")
     },
     [ordered]@{
         Title = "Duplicates"
@@ -84,11 +84,11 @@ $groups = @(
     },
     [ordered]@{
         Title = "PDFs, Citability & Attachments"
-        Tools = @("citavi_get_pdf_text", "citavi_check_citability", "citavi_find_text_in_pdf", "citavi_highlight_in_pdf", "citavi_attach_file", "citavi_list_attachments", "citavi_download_attachments")
+        Tools = @("citavi_get_pdf_text", "citavi_check_citability", "citavi_find_text_in_pdf", "citavi_highlight_in_pdf", "citavi_attach_file", "citavi_list_attachments", "citavi_verify_attachments", "citavi_download_attachments")
     },
     [ordered]@{
         Title = "Fulltext Search & Index"
-        Tools = @("citavi_search_fulltext", "citavi_get_passage", "citavi_index_build", "citavi_index_status", "citavi_index_clear")
+        Tools = @("citavi_search_fulltext", "citavi_suggest_citations_for_text", "citavi_get_passage", "citavi_index_build", "citavi_index_status", "citavi_index_clear")
     },
     [ordered]@{
         Title = "Word & Word Documents"

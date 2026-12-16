@@ -15,9 +15,6 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 & (Join-Path $PSScriptRoot "check-version.ps1")
 
-[xml]$csproj = Get-Content -LiteralPath (Join-Path $repo "addon\src\CitaviMcp.AddOn\CitaviMcp.AddOn.csproj") -Encoding UTF8
-$version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1).Trim()
-
 $outDir = Join-Path $repo "addon\out"
 $distDir = Join-Path $repo "dist"
 if (Test-Path -LiteralPath $distDir) { Remove-Item -LiteralPath $distDir -Recurse -Force }
@@ -27,6 +24,9 @@ $addonArgs = @("build", (Join-Path $repo "addon\src\CitaviMcp.AddOn"), "-c", "Re
 if (-not [string]::IsNullOrWhiteSpace($CitaviDir)) { $addonArgs += "-p:CitaviDir=$CitaviDir" }
 & dotnet @addonArgs
 if ($LASTEXITCODE -ne 0) { throw "CitaviMcp.AddOn build failed." }
+
+[xml]$csproj = Get-Content -LiteralPath (Join-Path $repo "addon\src\CitaviMcp.AddOn\CitaviMcp.AddOn.csproj") -Encoding UTF8
+$version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1).Trim()
 
 & dotnet build (Join-Path $repo "addon\src\CitaviMcp.Stdio") -c Release -o $outDir --nologo -v q
 if ($LASTEXITCODE -ne 0) { throw "CitaviMcp.Stdio build failed." }

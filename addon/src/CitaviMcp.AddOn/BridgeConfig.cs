@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
+using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace CitaviMcp.AddOn
 {
@@ -37,6 +40,24 @@ namespace CitaviMcp.AddOn
         /// <summary>Projects (names as in Citavi's start window) opened automatically when Citavi starts.</summary>
         [JsonProperty("autoOpenProjects", NullValueHandling = NullValueHandling.Ignore)] public string[] AutoOpenProjects { get; set; }
 
+        /// <summary>Default mode for citavi_attach_file when mode is omitted or "auto": auto | link | copy | move. Default: auto.</summary>
+        [JsonProperty("defaultAttachMode")] public string DefaultAttachMode { get; set; } = "auto";
+
+        /// <summary>Optional per-project attach mode overrides (project name -> auto | link | copy | move).</summary>
+        [JsonProperty("attachModeByProject", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<string, string> AttachModeByProject { get; set; }
+
+        /// <summary>Optional naming mode for copy/move attachments: keep (default) | auto | rename.</summary>
+        [JsonProperty("defaultAttachNaming", NullValueHandling = NullValueHandling.Ignore)] public string DefaultAttachNaming { get; set; }
+
+        /// <summary>Optional naming mode for citavi_download_attachments: citation (default) | original.</summary>
+        [JsonProperty("defaultDownloadNaming", NullValueHandling = NullValueHandling.Ignore)] public string DefaultDownloadNaming { get; set; }
+
+        /// <summary>Optional default PDF highlight color (#RRGGBB) when color is omitted.</summary>
+        [JsonProperty("defaultHighlightColor", NullValueHandling = NullValueHandling.Ignore)] public string DefaultHighlightColor { get; set; }
+
+        /// <summary>Optional PDF highlight color per knowledge item type (direct | indirect | summary | comment -> #RRGGBB).</summary>
+        [JsonProperty("highlightColors", NullValueHandling = NullValueHandling.Ignore)] public Dictionary<string, string> HighlightColors { get; set; }
+
         /// <summary>Configuration loaded at add-on start.</summary>
         [JsonIgnore] public static BridgeConfig Current { get; private set; }
 
@@ -53,6 +74,122 @@ namespace CitaviMcp.AddOn
             ? null
             : Environment.ExpandEnvironmentVariables(FulltextFolder);
 
+        [JsonIgnore]
+        public string EffectiveDefaultAttachMode => NormalizeAttachMode(DefaultAttachMode);
+
+        public static string NormalizeAttachMode(string value)
+        {
+            var v = value?.Trim().ToLowerInvariant();
+            return v == "link" || v == "copy" || v == "move" ? v : "auto";
+        }
+
+        public static string NormalizeAttachNaming(string value)
+        {
+            var v = value?.Trim().ToLowerInvariant();
+            return v == "auto" || v == "rename" ? v : "keep";
+        }
+
+        public static string NormalizeDownloadNaming(string value)
+        {
+            var v = value?.Trim().ToLowerInvariant();
+            return v == "original" ? "original" : "citation";
+        }
+
+        private static BridgeConfig ReadLiveConfig()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    var cfg = JsonConvert.DeserializeObject<BridgeConfig>(File.ReadAllText(FilePath, Encoding.UTF8));
+                    if (cfg != null) return cfg;
+                }
+            }
+            catch
+            {
+                // Fall back to the in-memory config when config.json cannot be parsed.
+            }
+            return Current ?? new BridgeConfig();
+        }
+
+        private static string TryLookupIgnoreCase(Dictionary<string, string> map, string key)
+        {
+            if (map == null || string.IsNullOrWhiteSpace(key)) return null;
+            foreach (var kv in map)
+            {
+                if (string.Equals(kv.Key?.Trim(), key.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(kv.Value))
+                {
+                    return kv.Value.Trim();
+                }
+            }
+            return null;
+        }
+
+        public static string ResolveConfiguredAttachMode(BridgeConfig cfg, string projectName)
+        {
+            var byProj = TryLookupIgnoreCase(cfg?.AttachModeByProject, projectName);
+            if (byProj != null) return NormalizeAttachMode(byProj);
+            return cfg?.EffectiveDefaultAttachMode ?? "auto";
+        }
+
+        public static string ReadDefaultAttachMode(string projectName = null) =>
+            ResolveConfiguredAttachMode(ReadLiveConfig(), projectName);
+
+        public static string ReadDefaultAttachNaming() =>
+            NormalizeAttachNaming(ReadLiveConfig().DefaultAttachNaming);
+
+        public static string ReadDefaultDownloadNaming() =>
+            NormalizeDownloadNaming(ReadLiveConfig().DefaultDownloadNaming);
+
+        public static string ResolveHighlightColor(BridgeConfig cfg, string explicitColor, string quotationType)
+        {
+            if (!string.IsNullOrWhiteSpace(explicitColor)) return explicitColor.Trim();
+
+            if (cfg?.HighlightColors != null && !string.IsNullOrWhiteSpace(quotationType))
+            {
+                var friendly = FriendlyQuotationType(quotationType);
+                foreach (var kv in cfg.HighlightColors)
+                {
+                    if (string.IsNullOrWhiteSpace(kv.Value)) continue;
+                    var keyNorm = FriendlyQuotationType(kv.Key);
+                    if (string.Equals(keyNorm, friendly, StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(kv.Key?.Trim(), quotationType.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        return kv.Value.Trim();
+                    }
+                }
+            }
+
+            return string.IsNullOrWhiteSpace(cfg?.DefaultHighlightColor) ? null : cfg.DefaultHighlightColor.Trim();
+        }
+
+        public static string ReadHighlightColor(string explicitColor, string quotationType) =>
+            ResolveHighlightColor(ReadLiveConfig(), explicitColor, quotationType);
+
+        private static string FriendlyQuotationType(string quotationType)
+        {
+            switch ((quotationType ?? "").Trim().ToLowerInvariant())
+            {
+                case "direct":
+                case "directquotation":
+                case "quotation":
+                    return "direct";
+                case "indirect":
+                case "indirectquotation":
+                case "paraphrase":
+                    return "indirect";
+                case "summary":
+                case "abstract":
+                    return "summary";
+                case "comment":
+                case "note":
+                    return "comment";
+                default:
+                    return (quotationType ?? "").Trim();
+            }
+        }
+
         public static string Directory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "citavi-mcp");
 
@@ -62,19 +199,40 @@ namespace CitaviMcp.AddOn
         {
             System.IO.Directory.CreateDirectory(Directory);
 
+            JObject raw = null;
             BridgeConfig config = null;
             if (File.Exists(FilePath))
             {
-                config = JsonConvert.DeserializeObject<BridgeConfig>(File.ReadAllText(FilePath));
+                var text = File.ReadAllText(FilePath, Encoding.UTF8);
+                raw = string.IsNullOrWhiteSpace(text) ? new JObject() : JObject.Parse(text);
+                config = raw.ToObject<BridgeConfig>();
             }
 
             config = config ?? new BridgeConfig();
             if (config.Port <= 0) config.Port = DefaultPort;
+            config.DefaultAttachMode = config.EffectiveDefaultAttachMode;
+
+            var dirty = false;
             if (string.IsNullOrWhiteSpace(config.Token))
             {
                 config.Token = NewToken();
-                File.WriteAllText(FilePath, JsonConvert.SerializeObject(config, Formatting.Indented));
+                dirty = true;
             }
+            if (raw == null || string.IsNullOrWhiteSpace((string)raw["defaultAttachMode"]))
+            {
+                dirty = true;
+            }
+
+            if (dirty)
+            {
+                var obj = raw ?? new JObject();
+                if (obj["port"] == null) obj["port"] = config.Port;
+                obj["token"] = config.Token;
+                if (obj["readOnly"] == null) obj["readOnly"] = config.ReadOnly;
+                obj["defaultAttachMode"] = config.DefaultAttachMode;
+                File.WriteAllText(FilePath, obj.ToString(Formatting.Indented) + Environment.NewLine, new UTF8Encoding(false));
+            }
+
             Current = config;
             return config;
         }

@@ -21,6 +21,7 @@ How to work:
 - Several projects open (e.g. a local and a cloud project)? Choose with citavi_list_open_projects/citavi_select_project.
 - Cloud projects: find PDFs that were uploaded elsewhere with citavi_list_attachments(only_missing=true)
   and save them locally with citavi_download_attachments.
+- Attaching local files: citavi_attach_file defaults to mode=""auto"" (respects defaultAttachMode in config.json; otherwise links in place for local projects whose existing attachments are mostly linked, and copies for other/cloud projects). Omit mode unless the user explicitly asks to copy, move, or link.
 - Restructuring the category tree: citavi_rename_category, citavi_move_category, citavi_reorder_categories, citavi_merge_categories; then
   re-file items with citavi_set_categories. Show citavi_list_category_contents first.
 - Deleting and merging (citavi_delete_*, citavi_merge_duplicates) only after the user agrees, then confirm=true.

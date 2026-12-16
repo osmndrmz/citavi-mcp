@@ -5,7 +5,7 @@ For why `citavi-mcp` moved from an external Python MCP server to a native C# MCP
 ## Overview
 
 ```
-AI Client (Claude Desktop, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf)
+AI Client (Claude Desktop, Claude Code, Antigravity, Gemini CLI, OpenAI Codex, Cursor, VS Code, Windsurf)
    │
    ├── stdio JSON-RPC 2.0 ──▶ citavi-mcp.exe (.NET 4.8) ──┐
    │                                                      │  POST /mcp, DELETE /mcp

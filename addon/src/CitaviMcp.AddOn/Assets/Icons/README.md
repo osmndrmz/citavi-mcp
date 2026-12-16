@@ -16,7 +16,7 @@ For live testing without rebuilding, you can also drop files with the same names
 | `claude_code.png` / `.ico` | Claude Code menu item |
 | `antigravity.png` / `.ico` | Antigravity menu item |
 | `gemini_cli.png` / `.ico` | Gemini CLI menu item |
-| `codex.png` / `.ico` | Codex menu item |
+| `codex.png` / `.ico` | OpenAI Codex menu item |
 | `cursor.png` / `.ico` | Cursor menu item |
 | `vscode.png` / `.ico` | VS Code menu item |
 | `windsurf.png` / `.ico` | Windsurf menu item |

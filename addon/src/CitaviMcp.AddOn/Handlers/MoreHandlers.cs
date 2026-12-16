@@ -306,6 +306,7 @@ namespace CitaviMcp.AddOn.Handlers
                         {
                             var o = new Dictionary<string, object> { ["id"] = Cv.Get(x, "Id")?.ToString(), ["fullName"] = Cv.GetString(x, "FullName") };
                             foreach (var f in fields) if (Cv.Has(x, f)) o[f] = Cv.GetString(x, f);
+                            if (Cv.Has(x, "IsOrganization")) o["isOrganization"] = Cv.Get(x, "IsOrganization");
                             o["usedBy"] = usage.TryGetValue(x, out var n) ? n : 0;
                             return o;
                         }).ToList();

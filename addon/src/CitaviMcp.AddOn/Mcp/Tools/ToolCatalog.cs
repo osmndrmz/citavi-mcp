@@ -1,7 +1,7 @@
 namespace CitaviMcp.AddOn.Mcp.Tools
 {
     /// <summary>
-    /// Registers all 89 native MCP tools. One file per functional area.
+    /// Registers all 93 native MCP tools. One file per functional area.
     /// </summary>
     internal static class ToolCatalog
     {

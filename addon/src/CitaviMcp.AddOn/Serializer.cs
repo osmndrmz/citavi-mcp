@@ -12,8 +12,8 @@ namespace CitaviMcp.AddOn
         {
             "Title", "Subtitle", "TitleSupplement", "ShortTitle", "Year", "Date", "Edition", "Volume", "Number",
             "NumberOfVolumes", "PageRange", "PageCount", "PlaceOfPublication", "Doi", "Isbn", "PubMedId",
-            "OnlineAddress", "Language", "SeriesTitle", "Notes", "Evaluation", "TableOfContents",
-            "BibTeXKey", "CitationKey", "AccessDate", "Organizations", "UniformTitle", "Specifics",
+            "OnlineAddress", "Language", "Notes", "Evaluation", "TableOfContents",
+            "BibTeXKey", "CitationKey", "AccessDate", "UniformTitle", "Specifics",
             "Rating", "HasLabel1", "HasLabel2",
             "CustomField1", "CustomField2", "CustomField3", "CustomField4", "CustomField5",
             "CustomField6", "CustomField7", "CustomField8", "CustomField9",
@@ -88,7 +88,12 @@ namespace CitaviMcp.AddOn
             }
             d["fields"] = fields;
             d["editors"] = Persons(Cv.Get(r, "Editors"));
+            d["organizations"] = Cv.Items(Cv.Get(r, "Organizations")).Select(x => Cv.GetString(x, "FullName") ?? Cv.GetString(x, "LastName")).Where(x => x != null).ToList();
+            d["translators"] = Persons(Cv.Get(r, "Translators"));
+            d["collaborators"] = Persons(Cv.Get(r, "Collaborators"));
+            d["othersInvolved"] = Persons(Cv.Get(r, "OthersInvolved"));
             d["periodical"] = Cv.GetString(Cv.Get(r, "Periodical"), "Name");
+            d["seriesTitle"] = Cv.GetString(Cv.Get(r, "SeriesTitle"), "Name");
             d["publishers"] = Cv.Items(Cv.Get(r, "Publishers")).Select(x => Cv.GetString(x, "Name")).ToList();
             d["abstract"] = Cv.GetString(Cv.Get(r, "Abstract"), "Text") ?? Cv.GetString(r, "AbstractText");
             d["keywords"] = Cv.Items(Cv.Get(r, "Keywords")).Select(x => Cv.GetString(x, "Name")).ToList();

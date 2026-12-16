@@ -39,7 +39,7 @@ Once Citavi is running with the add-on loaded:
    - **Claude Code** (`~/.claude.json`)
    - **Antigravity** (`~/.gemini/config/mcp_config.json`)
    - **Gemini CLI** (`~/.gemini/settings.json`)
-   - **Codex** (`~/.codex/config.toml`)
+   - **OpenAI Codex** (`~/.codex/config.toml`)
    - **Cursor** (`~/.cursor/mcp.json`)
    - **VS Code** (`%APPDATA%\Code\User\mcp.json`)
    - **Windsurf** (`~/.codeium/windsurf/mcp_config.json`)

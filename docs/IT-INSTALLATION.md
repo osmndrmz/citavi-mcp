@@ -44,7 +44,7 @@ Once `CitaviMcp.AddOn.dll` and `citavi-mcp.exe` are in `<Citavi>\AddOns\`, stand
 
 1. Start Citavi and open any project.
 2. Click **Tools > Citavi MCP**.
-3. Click **Add** next to an installed AI client (Claude Desktop, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf).
+3. Click **Add** next to an installed AI client (Claude Desktop, Claude Code, Antigravity, Gemini CLI, OpenAI Codex, Cursor, VS Code, Windsurf).
 
 ## Uninstall
 

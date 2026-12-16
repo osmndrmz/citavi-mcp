@@ -11,12 +11,13 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\CitaviMcp.AddOn\CitaviMcp.AddOn.csproj" />
+    <ProjectReference Include="..\..\src\CitaviMcp.AddOn\CitaviMcp.AddOn.csproj" AdditionalProperties="AutoBumpVersion=false" />
   </ItemGroup>
 
 </Project>

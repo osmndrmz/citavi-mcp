@@ -275,6 +275,8 @@ namespace CitaviMcp.AddOn
         public object FindOrCreateGroup(string name) => FindOrCreateNamed("Groups", "SwissAcademic.Citavi.Group", name);
         public object FindOrCreatePeriodical(string name) => FindOrCreateNamed("Periodicals", "SwissAcademic.Citavi.Periodical", name);
         public object FindOrCreatePublisher(string name) => FindOrCreateNamed("Publishers", "SwissAcademic.Citavi.Publisher", name);
+        public object FindOrCreateSeriesTitle(string name) => FindOrCreateNamed("SeriesTitles", "SwissAcademic.Citavi.SeriesTitle", name);
+        public object FindOrCreateOrganization(string name) => FindOrCreatePerson(name, null);
 
         private object FindOrCreateNamed(string collectionName, string typeName, string name)
         {
@@ -290,20 +292,38 @@ namespace CitaviMcp.AddOn
 
         public object FindOrCreatePerson(string lastName, string firstName, string middleName = null)
         {
+            lastName = Cv.NullIfEmpty(lastName?.Trim());
+            firstName = Cv.NullIfEmpty(firstName?.Trim());
+            middleName = Cv.NullIfEmpty(middleName?.Trim());
+
             var collection = Cv.Get(Project, "Persons");
             var existing = Cv.Items(collection).FirstOrDefault(x =>
                 string.Equals(Cv.GetString(x, "LastName"), lastName, StringComparison.OrdinalIgnoreCase) &&
-                string.Equals(Cv.GetString(x, "FirstName") ?? "", firstName ?? "", StringComparison.OrdinalIgnoreCase));
+                string.Equals(Cv.GetString(x, "FirstName") ?? "", firstName ?? "", StringComparison.OrdinalIgnoreCase) &&
+                ((firstName == null && middleName == null && string.IsNullOrEmpty(Cv.GetString(x, "MiddleName"))) ||
+                 (middleName == null && firstName != null) ||
+                 (middleName != null && string.Equals(Cv.GetString(x, "MiddleName") ?? "", middleName, StringComparison.OrdinalIgnoreCase))));
             if (existing != null) return existing;
 
             var type = Cv.RequireType("SwissAcademic.Citavi.Person");
-            var person = Cv.CreateFirst(type,
-                new[] { Project, (object)firstName ?? "", (object)lastName },
-                new[] { Project, (object)lastName },
-                new[] { Project });
-            Cv.SetFromString(person, "LastName", lastName);
-            if (!string.IsNullOrEmpty(firstName)) Cv.SetFromString(person, "FirstName", firstName);
-            if (!string.IsNullOrEmpty(middleName) && Cv.Has(person, "MiddleName")) Cv.SetFromString(person, "MiddleName", middleName);
+            object person;
+            if (firstName == null)
+            {
+                person = Cv.CreateFirst(type,
+                    new[] { Project, (object)lastName },
+                    new[] { Project });
+                Cv.SetFromString(person, "LastName", lastName);
+            }
+            else
+            {
+                person = Cv.CreateFirst(type,
+                    new[] { Project, (object)lastName, (object)firstName },
+                    new[] { Project, (object)lastName },
+                    new[] { Project });
+                Cv.SetFromString(person, "LastName", lastName);
+                Cv.SetFromString(person, "FirstName", firstName);
+                if (middleName != null && Cv.Has(person, "MiddleName")) Cv.SetFromString(person, "MiddleName", middleName);
+            }
             return Cv.AddTo(collection, person);
         }
 

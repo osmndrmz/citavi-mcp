@@ -2,9 +2,9 @@
 
 **citavi-mcp** connects [Citavi](https://www.citavi.com/) (Citavi 6 / Citavi 7 on Windows) directly to AI assistants via the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) — **with zero Python or Node.js dependencies**.
 
-> **Citavi 6 / 7 (Windows)** · **.NET Framework 4.8** · **84 Native MCP Tools** · **8 Auto-Detected AI Clients** · **Local-Only `127.0.0.1` + Bearer Token**
+> **Citavi 6 / 7 (Windows)** · **.NET Framework 4.8** · **93 Native MCP Tools** · **8 Auto-Detected AI Clients** · **Local-Only `127.0.0.1` + Bearer Token**
 
-The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 84-tool MCP server in-process inside `Citavi.exe` (`http://127.0.0.1:8765/mcp`), paired with a ~12 KB standalone `.NET Framework 4.8` stdio shim (`citavi-mcp.exe`) for stdio-only clients such as Claude Desktop and a native **Tools > Citavi MCP** menu inside Citavi for one-click client registration.
+The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 93-tool MCP server in-process inside `Citavi.exe` (`http://127.0.0.1:8765/mcp`), paired with a ~12 KB standalone `.NET Framework 4.8` stdio shim (`citavi-mcp.exe`) for stdio-only clients such as Claude Desktop and a native **Tools > Citavi MCP** menu inside Citavi for one-click client registration.
 
 ## Key Features
 
@@ -19,7 +19,7 @@ The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 84-tool MCP server in
 ```
 ┌────────────────────────────────────────┐
 │ AI Client (Claude Desktop, Claude Code,│
-│ Antigravity, Gemini CLI, Codex, ...)   │
+│ Antigravity, Gemini CLI, OpenAI Codex, ...)│
 └───────────────┬────────────────────────┘
                 │
      ┌──────────┴──────────┐
@@ -36,7 +36,7 @@ The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 84-tool MCP server in
 ┌────────────────────────────────────────┐
 │ Citavi.exe                             │
 │   └─ CitaviMcp.AddOn.dll (.NET 4.8)    │
-│        ├─ MCP Server (84 native tools) │
+│        ├─ MCP Server (93 native tools) │
 │        ├─ RPC Dispatcher (UI thread)   │
 │        └─ Tools > Citavi MCP menu      │
 └────────────────────────────────────────┘
@@ -62,13 +62,13 @@ Open any Citavi project and click **Tools > Citavi MCP** to inspect status, copy
 | **Claude Code** | stdio (`citavi-mcp.exe`) | `~/.claude.json` (`mcpServers.Citavi`) |
 | **Antigravity** | stdio (`citavi-mcp.exe`) | `~/.gemini/config/mcp_config.json` (`mcpServers.Citavi`) |
 | **Gemini CLI** | stdio (`citavi-mcp.exe`) | `~/.gemini/settings.json` (`mcpServers.Citavi`) |
-| **Codex** | stdio (`citavi-mcp.exe`) | `~/.codex/config.toml` (`[mcp_servers.Citavi]`) |
+| **OpenAI Codex** | stdio (`citavi-mcp.exe`) | `~/.codex/config.toml` (`[mcp_servers.Citavi]`) |
 | **Cursor** | stdio (`citavi-mcp.exe`) | `~/.cursor/mcp.json` (`mcpServers.Citavi`) |
 | **VS Code** | stdio (`citavi-mcp.exe`) | `%APPDATA%\Code\User\mcp.json` (`servers.Citavi`) |
 | **Windsurf** | stdio (`citavi-mcp.exe`) | `~/.codeium/windsurf/mcp_config.json` (`mcpServers.Citavi`) |
 | **Other MCP Clients** | Streamable HTTP / stdio | `http://127.0.0.1:8765/mcp` (`Bearer` token in `config.json`) or `citavi-mcp.exe` |
 
-## Available Tools (84 Tools)
+## Available Tools (93 Tools)
 
 For full parameter tables, types, defaults, enum values, and citation-rule notes for every tool, see **[docs/TOOLS.md](docs/TOOLS.md)**.
 
@@ -84,7 +84,7 @@ For full parameter tables, types, defaults, enum values, and citation-rule notes
 | [`citavi_select_project`](docs/TOOLS.md#citavi_select_project) | `Write` | Sets which Citavi project all following tools work with. |
 | [`citavi_create_project`](docs/TOOLS.md#citavi_create_project) | `Write` | Creates a new Citavi project (default: cloud project) and opens it. Only after asking the user. |
 
-### References & Identifiers (8)
+### References & Identifiers (10)
 
 | Tool | Mode | Description |
 |---|---|---|
@@ -95,6 +95,8 @@ For full parameter tables, types, defaults, enum values, and citation-rule notes
 | [`citavi_update_reference`](docs/TOOLS.md#citavi_update_reference) | `Write` | Changes an existing reference. |
 | [`citavi_import_reference_by_identifier`](docs/TOOLS.md#citavi_import_reference_by_identifier) | `Write · Online` | Creates a reference through Citavi's own lookup (like 'ISBN, DOI, other ID' in Citavi). Preferred over citavi_import_reference_by_doi; an existing DOI/ISBN is recognized. |
 | [`citavi_import_reference_by_doi`](docs/TOOLS.md#citavi_import_reference_by_doi) | `Write · Online` | Fetches the metadata for a DOI from Crossref and creates the reference in Citavi. If the DOI already exists in the project, the existing reference is returned (unless allow_duplicate=true). |
+| [`citavi_enrich_reference`](docs/TOOLS.md#citavi_enrich_reference) | `Write · Online` | Fills missing metadata on an existing reference by re-fetching from Crossref via its DOI. Only fields that are currently empty are overwritten (no clobbering). Use dry_run=true to preview the diff. Returns the before/after values and the fields that changed. |
+| [`citavi_find_incomplete`](docs/TOOLS.md#citavi_find_incomplete) | `Read-only` | Reports references whose essential metadata is missing (useful before export, bibliography generation, or enrichment). Default fields: title, year, authors, doi. Known field keys: title, year, authors, editors, persons, doi, isbn, abstract, pages, periodical, publisher, keywords, categories, attachment, language. |
 | [`citavi_delete_references`](docs/TOOLS.md#citavi_delete_references) | `Destructive (confirm=true)` | Deletes references together with their knowledge items and attachments from the project. |
 
 ### Duplicates (2)
@@ -145,17 +147,29 @@ For full parameter tables, types, defaults, enum values, and citation-rule notes
 | [`citavi_list_thoughts`](docs/TOOLS.md#citavi_list_thoughts) | `Read-only` | Thoughts (knowledge items without a reference). |
 | [`citavi_create_thought`](docs/TOOLS.md#citavi_create_thought) | `Write` | Creates a thought (your own idea without a source). |
 
-### PDFs, Citability & Attachments (7)
+### PDFs, Citability & Attachments (8)
 
 | Tool | Mode | Description |
 |---|---|---|
-| [`citavi_get_pdf_text`](docs/TOOLS.md#citavi_get_pdf_text) | `Read-only` | Text of a reference's PDF, page by page (PDF page, printed page number if stored in the PDF). For reading a source completely once (workflow in docs/CITATION-RULES.md). |
-| [`citavi_check_citability`](docs/TOOLS.md#citavi_check_citability) | `Read-only` | Checks a passage against the citation rules: main text instead of abstract/front matter/bibliography, and the source's own statement instead of a sentence backed by another source. Returns the sentence, citations found (trail to the primary source) and the printed page number. |
-| [`citavi_find_text_in_pdf`](docs/TOOLS.md#citavi_find_text_in_pdf) | `Read-only` | Searches text in a reference's PDF and returns pages and hits (changes nothing). |
+| [`citavi_get_pdf_text`](docs/TOOLS.md#citavi_get_pdf_text) | `Read-only` | Text of a reference's PDF, page by page (from a matching fulltext sidecar if present, otherwise the PDF's text layer), including textSource and printed page number. For reading a source completely once (workflow in docs/CITATION-RULES.md). |
+| [`citavi_check_citability`](docs/TOOLS.md#citavi_check_citability) | `Read-only` | Checks a passage against the citation rules (using the fulltext sidecar if present, else the PDF text layer): main text instead of abstract/front matter/bibliography, and the source's own statement instead of a sentence backed by another source. Returns the sentence, citations found (trail to the primary source), printed page number, and textSource. |
+| [`citavi_find_text_in_pdf`](docs/TOOLS.md#citavi_find_text_in_pdf) | `Read-only` | Searches text in a reference's PDF (or matching fulltext sidecar) and returns pages, hits, and textSource (changes nothing). |
 | [`citavi_highlight_in_pdf`](docs/TOOLS.md#citavi_highlight_in_pdf) | `Write` | Highlights the passage of an existing knowledge item in the PDF and links both (like in Citavi). |
-| [`citavi_attach_file`](docs/TOOLS.md#citavi_attach_file) | `Write` | Attaches a local file (e.g. a PDF) to a reference. |
+| [`citavi_attach_file`](docs/TOOLS.md#citavi_attach_file) | `Write` | Attaches a local file (e.g. a PDF or text file) to a reference. |
 | [`citavi_list_attachments`](docs/TOOLS.md#citavi_list_attachments) | `Read-only` | Lists attachments (PDFs, files, links) with their storage: local, cloud, linked or url. `availableLocally=false` with storage=cloud means the file exists only in the Citavi Cloud, e.g. because it was uploaded from another computer or by another person. |
+| [`citavi_verify_attachments`](docs/TOOLS.md#citavi_verify_attachments) | `Read-only` | Checks every attachment: whether the linked path still exists on disk, whether a copied PDF is still in the project folder, and whether a cloud attachment is available locally. Reports broken paths that need fixing (e.g. a renamed folder) and cloud files that must be re-downloaded. |
 | [`citavi_download_attachments`](docs/TOOLS.md#citavi_download_attachments) | `Write · Online` | Downloads attachments and stores them in a local folder, including from Citavi Cloud projects. Citavi downloads cloud files itself with your Citavi login (including files uploaded by other people or from other computers); the file is then copied to the target folder. Without a selection (no IDs, category or query) all PDFs of the project are downloaded. Result per file: downloaded, copied, already_there or not_available (with a note). |
+
+### Fulltext Search & Index (6)
+
+| Tool | Mode | Description |
+|---|---|---|
+| [`citavi_search_fulltext`](docs/TOOLS.md#citavi_search_fulltext) | `Read-only` | Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. For multilingual projects, supply query translations in queries[] (e.g. English, Turkish, Arabic). Quote Arabic and Turkish passages in their original language first and mark translations as such. Returns hits with page provenance, secondaryClaim warning, and a coverage summary. |
+| [`citavi_suggest_citations_for_text`](docs/TOOLS.md#citavi_suggest_citations_for_text) | `Read-only` | Suggests candidate references from the project that could support a given paragraph/sentence. Runs the fulltext index with the text as the query, then groups hits by reference and returns ranked candidates with their top matching passages. Use with citavi_word_get_selection + citavi_word_cited_items for 'suggest supporting sources for the paragraph I selected in Word'. |
+| [`citavi_get_passage`](docs/TOOLS.md#citavi_get_passage) | `Read-only` | Returns the full exact text of an indexed chunk by chunk_id plus neighbouring context chunks. |
+| [`citavi_index_build`](docs/TOOLS.md#citavi_index_build) | `Read-only` | Builds or incrementally updates the local fulltext search index for the active Citavi project. |
+| [`citavi_index_status`](docs/TOOLS.md#citavi_index_status) | `Read-only` | Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, and build progress. |
+| [`citavi_index_clear`](docs/TOOLS.md#citavi_index_clear) | `Read-only` | Deletes the local fulltext index files for the active project (does not modify the Citavi project). Requires confirm=true. |
 
 ### Word & Word Documents (9)
 
@@ -258,7 +272,7 @@ citavi-mcp/
 
 ## Documentation
 
-- [Tools Reference (84 Tools)](docs/TOOLS.md)
+- [Tools Reference (93 Tools)](docs/TOOLS.md)
 - [Usage Examples](docs/USAGE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Installation Guide](docs/INSTALLATION.md)

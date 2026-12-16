@@ -1,4 +1,4 @@
-# MCP Tools Reference (89 Tools)
+# MCP Tools Reference (93 Tools)
 
 > Generated directly from `CitaviMcp.AddOn.dll` via [`scripts/generate-tools-doc.ps1`](../scripts/generate-tools-doc.ps1). Re-run after adding or modifying any tool.
 
@@ -14,13 +14,13 @@
 ## Contents
 
 - [Projects & Status (5)](#projects--status-5)
-- [References & Identifiers (8)](#references--identifiers-8)
+- [References & Identifiers (10)](#references--identifiers-10)
 - [Duplicates (2)](#duplicates-2)
 - [Categories & Outline (12)](#categories--outline-12)
 - [Keywords & Groups (8)](#keywords--groups-8)
 - [Knowledge Items & Thoughts (6)](#knowledge-items--thoughts-6)
-- [PDFs, Citability & Attachments (7)](#pdfs-citability--attachments-7)
-- [Fulltext Search & Index (5)](#fulltext-search--index-5)
+- [PDFs, Citability & Attachments (8)](#pdfs-citability--attachments-8)
+- [Fulltext Search & Index (6)](#fulltext-search--index-6)
 - [Word & Word Documents (9)](#word--word-documents-9)
 - [Tasks (4)](#tasks-4)
 - [Knowledge Organizer (3)](#knowledge-organizer-3)
@@ -82,7 +82,7 @@ Creates a new Citavi project (default: cloud project) and opens it. Only after a
 
 ---
 
-## References & Identifiers (8)
+## References & Identifiers (10)
 
 ### `citavi_list_reference_types`
 
@@ -126,8 +126,13 @@ Creates a new reference in the active Citavi project. Check for duplicates with 
 | `reference_type` | `string` | No | `JournalArticle` | Reference type, e.g. JournalArticle, Book, Contribution |
 | `authors` | `string[]` | No | — | "Last name, First name" or "First name Last name" |
 | `editors` | `string[]` | No | — | "Last name, First name" or "First name Last name" |
+| `organizations` | `string[]` | No | — | Organizations / institutions (e.g. university for a Thesis; stored as-is in Citavi's Persons & Organizations list) |
+| `translators` | `string[]` | No | — | "Last name, First name" or "First name Last name" |
+| `collaborators` | `string[]` | No | — | Collaborators / thesis supervisors ("Last name, First name" or "First name Last name") |
+| `others_involved` | `string[]` | No | — | "Last name, First name" or "First name Last name" |
 | `year` | `string` | No | — | — |
 | `periodical` | `string` | No | — | Periodical (for journal articles) |
+| `series_title` | `string` | No | — | Series title (from Citavi's Series Titles list) |
 | `publishers` | `string[]` | No | — | — |
 | `abstract` | `string` | No | — | — |
 | `keywords` | `string[]` | No | — | — |
@@ -146,7 +151,13 @@ Changes an existing reference.
 | `fields` | `object` | No | — | Citavi fields to change, e.g. {'Year': '2021'} |
 | `authors` | `string[]` | No | — | Replaces the author list completely |
 | `editors` | `string[]` | No | — | Replaces the editor list completely |
+| `organizations` | `string[]` | No | — | Replaces the organizations/institutions list completely (e.g. university for a Thesis) |
+| `translators` | `string[]` | No | — | Replaces the translator list completely |
+| `collaborators` | `string[]` | No | — | Replaces the collaborator / thesis supervisor list completely |
+| `others_involved` | `string[]` | No | — | Replaces the others-involved list completely |
 | `periodical` | `string` | No | — | — |
+| `series_title` | `string` | No | — | Series title (pass empty string to clear) |
+| `publishers` | `string[]` | No | — | Replaces the publisher list completely |
 | `abstract` | `string` | No | — | — |
 | `keywords` | `string[]` | No | — | Are added |
 | `categories` | `string[]` | No | — | Are added |
@@ -181,6 +192,33 @@ If the DOI already exists in the project, the existing reference is returned (un
 | `categories` | `string[]` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
 | `keywords` | `string[]` | No | — | — |
 | `allow_duplicate` | `boolean` | No | `false` | — |
+
+### `citavi_enrich_reference`
+
+**Mode:** `Write · Online`
+
+Fills missing metadata on an existing reference by re-fetching from Crossref via its DOI. Only fields that are currently empty are overwritten (no clobbering). Use dry_run=true to preview the diff. Returns the before/after values and the fields that changed.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | Yes | — | — |
+| `fields` | `string[]` | No | — | Only fill these fields (keys like title/year/doi/abstract/pages/publisher/periodical/authors). Default: all missing. |
+| `overwrite` | `boolean` | No | `false` | True = also overwrite fields that already have a value (default: false) |
+| `dry_run` | `boolean` | No | `false` | True = report what would change without writing |
+
+### `citavi_find_incomplete`
+
+**Mode:** `Read-only`
+
+Reports references whose essential metadata is missing (useful before export, bibliography generation, or enrichment). Default fields: title, year, authors, doi. Known field keys: title, year, authors, editors, persons, doi, isbn, abstract, pages, periodical, publisher, keywords, categories, attachment, language.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `fields` | `string[]` | No | — | Fields that must be present. Default: ['title','year','authors','doi'] |
+| `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `reference_ids` | `string[]` | No | — | Only check these references |
+| `reference_type` | `string` | No | — | Only check references of this type (e.g. JournalArticle, Book) |
+| `limit` | `integer` | No | `500` | Range: 1..2000. |
 
 ### `citavi_delete_references`
 
@@ -545,7 +583,7 @@ Creates a thought (your own idea without a source).
 
 ---
 
-## PDFs, Citability & Attachments (7)
+## PDFs, Citability & Attachments (8)
 
 ### `citavi_get_pdf_text`
 
@@ -596,19 +634,19 @@ Highlights the passage of an existing knowledge item in the PDF and links both (
 | `text` | `string` | No | — | Text to highlight; empty = text of the knowledge item |
 | `page` | `integer` | No | — | PDF page number to narrow the search |
 | `occurrence` | `integer` | No | `1` | Which match, if the text occurs several times Minimum: 1. |
-| `color` | `string` | No | — | Color as #RRGGBB, default yellow |
+| `color` | `string` | No | — | Color as #RRGGBB (omit to use highlightColors / defaultHighlightColor from config.json, default yellow) |
 
 ### `citavi_attach_file`
 
 **Mode:** `Write`
 
-Attaches a local file (e.g. a PDF) to a reference.
+Attaches a local file (e.g. a PDF or text file) to a reference.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `reference_id` | `string` | Yes | — | — |
 | `path` | `string` | Yes | — | Absolute Windows path, e.g. C:\Users\...\paper.pdf |
-| `mode` | `string` | No | `copy` | copy = Citavi copies the file into the project (cloud: uploads it), move = move it, link = only link it Allowed: `copy` \| `move` \| `link`. |
+| `mode` | `string` | No | `auto` | auto (default) = uses defaultAttachMode from config.json (or auto-detects per project: link if existing local attachments are mostly linked, otherwise copy); link = link in place without copying; copy = copy into project attachments (cloud: upload); move = move into project attachments Allowed: `auto` \| `link` \| `copy` \| `move`. |
 | `notes` | `string` | No | — | — |
 
 ### `citavi_list_attachments`
@@ -629,6 +667,20 @@ Lists attachments (PDFs, files, links) with their storage: local, cloud, linked 
 | `only_missing` | `boolean` | No | `false` | Only files that are still missing on this computer |
 | `only_pdf` | `boolean` | No | `false` | — |
 | `limit` | `integer` | No | `500` | Range: 1..2000. |
+
+### `citavi_verify_attachments`
+
+**Mode:** `Read-only`
+
+Checks every attachment: whether the linked path still exists on disk, whether a copied PDF is still in the project folder, and whether a cloud attachment is available locally. Reports broken paths that need fixing (e.g. a renamed folder) and cloud files that must be re-downloaded.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_ids` | `string[]` | No | — | — |
+| `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `only_broken` | `boolean` | No | `true` | Only return attachments with a problem (default: true) |
+| `only_pdf` | `boolean` | No | `false` | — |
+| `limit` | `integer` | No | `2000` | Range: 1..5000. |
 
 ### `citavi_download_attachments`
 
@@ -651,7 +703,7 @@ Result per file: downloaded, copied, already_there or not_available (with a note
 | `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
 | `query` | `string` | No | — | — |
 | `target_folder` | `string` | No | — | Target folder, e.g. C:\Users\...\Thesis\PDFs. Empty = default folder from config.json (Documents\citavi-mcp\Downloads) |
-| `naming` | `string` | No | `citation` | citation = 'Author Year - Title.pdf', original = file name as in Citavi Allowed: `citation` \| `original`. |
+| `naming` | `string` | No | — | citation = 'Author Year - Title.pdf', original = file name as in Citavi (omit to use defaultDownloadNaming from config.json, default 'citation') Allowed: `citation` \| `original`. |
 | `only_pdf` | `boolean` | No | `true` | — |
 | `overwrite` | `boolean` | No | `false` | — |
 | `timeout_seconds` | `integer` | No | `300` | Range: 10..3600. |
@@ -659,7 +711,7 @@ Result per file: downloaded, copied, already_there or not_available (with a note
 
 ---
 
-## Fulltext Search & Index (5)
+## Fulltext Search & Index (6)
 
 ### `citavi_search_fulltext`
 
@@ -680,6 +732,22 @@ Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, a
 | `limit` | `integer` | No | `10` | Range: 1..50. |
 | `per_reference_limit` | `integer` | No | `0` | Max hits per reference (0 = unlimited) Range: 0..20. |
 | `context` | `integer` | No | `0` | Neighbouring chunks before and after each hit Range: 0..3. |
+
+### `citavi_suggest_citations_for_text`
+
+**Mode:** `Read-only`
+
+Suggests candidate references from the project that could support a given paragraph/sentence. Runs the fulltext index with the text as the query, then groups hits by reference and returns ranked candidates with their top matching passages. Use with citavi_word_get_selection + citavi_word_cited_items for 'suggest supporting sources for the paragraph I selected in Word'.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `text` | `string` | Yes | — | Paragraph or sentence to find supporting references for |
+| `translations` | `string[]` | No | — | Optional translations of the text (for multilingual projects) |
+| `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `exclude_reference_ids` | `string[]` | No | — | References to exclude (e.g. already cited in Word) |
+| `language` | `string` | No | — | Filter by detected language (en, tr, ar, de) |
+| `limit` | `integer` | No | `8` | Max candidate references to return Range: 1..30. |
+| `passages_per_reference` | `integer` | No | `2` | Range: 1..5. |
 
 ### `citavi_get_passage`
 

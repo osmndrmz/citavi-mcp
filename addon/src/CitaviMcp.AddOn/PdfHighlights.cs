@@ -109,9 +109,13 @@ namespace CitaviMcp.AddOn
             foreach (var r in rects) list.Add(CreateQuad(quadType, r.Item1, r.Item2));
             quadsProp.SetValue(annotation, list, null);
 
+            var quotationType = Cv.Get(knowledgeItem, "QuotationType")?.ToString()
+                                ?? Cv.Get(knowledgeItem, "KnowledgeItemType")?.ToString();
+            var resolvedHex = BridgeConfig.ReadHighlightColor(colorHex, quotationType);
+
             var colorProp = annotationType.GetProperty("OriginalColor", Inst);
             if (colorProp != null && colorProp.PropertyType == typeof(System.Drawing.Color))
-                colorProp.SetValue(annotation, ParseColor(colorHex), null);
+                colorProp.SetValue(annotation, ParseColor(resolvedHex), null);
             annotationType.GetProperty("Visible", Inst)?.SetValue(annotation, true, null);
 
             annotation = Cv.AddTo(Cv.Get(location, "Annotations"), annotation);

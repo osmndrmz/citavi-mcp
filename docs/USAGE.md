@@ -9,8 +9,55 @@ Once Citavi is open and connected to your AI client via **Tools > Citavi MCP**, 
 Under **Tools > Citavi MCP** in any Citavi project window:
 - **Status:** Displays Citavi version, add-on version (`by Osman Durmaz`), HTTP endpoint (`127.0.0.1:8765`), and currently open project(s).
 - **Copy MCP URL:** Copies `http://127.0.0.1:8765/mcp` to the clipboard for Streamable HTTP clients.
-- **Open config.json / citavi-mcp.log / Data folder:** Quick access to settings (`readOnly`, `port`, `uiTimeoutSeconds`, `downloadFolder`, `citationStyleFolders`, `autostartProjects`) and diagnostics.
-- **Detected AI Clients:** One-click **Add**, **Update**, or **Remove** for Claude Desktop, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, and Windsurf.
+- **Open config.json / citavi-mcp.log / Data folder:** Quick access to settings in `%APPDATA%\citavi-mcp\config.json` (see [Configuration](#configuration-configjson) below) and diagnostics.
+- **Detected AI Clients:** One-click **Add**, **Update**, or **Remove** for Claude Desktop, Claude Code, Antigravity, Gemini CLI, OpenAI Codex, Cursor, VS Code, and Windsurf.
+
+---
+
+## Configuration (`config.json`)
+
+The add-on creates `%APPDATA%\citavi-mcp\config.json` on first run with minimal defaults (`port`, `token`, `readOnly`, `defaultAttachMode`). All optional fields below can be added manually — attachment and highlight settings are read live on each call without restarting Citavi:
+
+| Key | Default | Description |
+|---|---|---|
+| `port` | `8765` | Local HTTP port for `/mcp` and `/rpc` (requires Citavi restart). |
+| `indexPort` | `port + 1` | Local port for the fulltext index daemon (`citavi-index.exe`). |
+| `token` | *(generated)* | Bearer token required by HTTP clients. |
+| `readOnly` | `false` | Set `true` to block all write and delete operations. |
+| `defaultAttachMode` | `"auto"` | Default `mode` for `citavi_attach_file`: `"auto"` (links in place when existing local attachments are mostly linked; otherwise copies), `"link"`, `"copy"`, or `"move"`. |
+| `attachModeByProject` | — | Map of Citavi project name → `"auto"` \| `"link"` \| `"copy"` \| `"move"` (overrides `defaultAttachMode` for that project). |
+| `defaultAttachNaming` | `"keep"` | File naming when `copy`/`move` is used: `"keep"`, `"auto"`, or `"rename"`. |
+| `defaultDownloadNaming` | `"citation"` | Default `naming` for `citavi_download_attachments`: `"citation"` or `"original"`. |
+| `defaultHighlightColor` | `#FFFF00` | Default PDF highlight `#RRGGBB` color when `color` is omitted. |
+| `highlightColors` | — | Per-type PDF highlight `#RRGGBB` colors: keys `direct`, `indirect`, `summary`, `comment`. |
+| `autoOpenProjects` | — | Array of project names from Citavi's start window to open automatically on startup. |
+| `fulltextFolder` | — | Optional folder with external fulltext sidecar `.txt` files (`docs/FULLTEXT-SIDECAR.md`). |
+| `downloadFolder` | `Documents\citavi-mcp\Downloads` | Default target folder for `citavi_download_attachments`. |
+| `citationStyleFolders` | — | Extra folders containing custom `.ccs` citation styles. |
+| `uiTimeoutSeconds` | `300` | Maximum seconds a command waits for Citavi's UI thread. |
+
+Example customization (keep `token` as generated):
+
+```json
+{
+  "port": 8765,
+  "token": "<your-generated-token>",
+  "readOnly": false,
+  "defaultAttachMode": "auto",
+  "attachModeByProject": {
+    "My Thesis Project": "link"
+  },
+  "defaultAttachNaming": "keep",
+  "defaultDownloadNaming": "citation",
+  "defaultHighlightColor": "#FFFF00",
+  "highlightColors": {
+    "direct": "#FFF59D",
+    "indirect": "#80DEEA",
+    "summary": "#C5E1A5",
+    "comment": "#FFCC80"
+  }
+}
+```
 
 ---
 

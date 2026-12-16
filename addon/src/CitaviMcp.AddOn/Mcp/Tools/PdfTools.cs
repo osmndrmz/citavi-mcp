@@ -72,7 +72,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     .Str("text", "Text to highlight; empty = text of the knowledge item")
                     .Int("page", "PDF page number to narrow the search")
                     .Int("occurrence", "Which match, if the text occurs several times", min: 1, defaultValue: 1)
-                    .Str("color", "Color as #RRGGBB, default yellow"),
+                    .Str("color", "Color as #RRGGBB (omit to use highlightColors / defaultHighlightColor from config.json, default yellow)"),
                 ToolHints.Write,
                 (ctx, a) => ctx.Call("pdf.highlight", new
                 {
@@ -84,19 +84,19 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 }));
 
             r.Add("citavi_attach_file",
-                "Attaches a local file (e.g. a PDF) to a reference.",
+                "Attaches a local file (e.g. a PDF or text file) to a reference.",
                 Schema.Object()
                     .Str("reference_id", required: true)
                     .Str("path", @"Absolute Windows path, e.g. C:\Users\...\paper.pdf", required: true)
-                    .Str("mode", "copy = Citavi copies the file into the project (cloud: uploads it), move = move it, link = only link it",
-                        enumValues: new[] { "copy", "move", "link" }, defaultValue: "copy")
+                    .Str("mode", "auto (default) = uses defaultAttachMode from config.json (or auto-detects per project: link if existing local attachments are mostly linked, otherwise copy); link = link in place without copying; copy = copy into project attachments (cloud: upload); move = move into project attachments",
+                        enumValues: new[] { "auto", "link", "copy", "move" }, defaultValue: "auto")
                     .Str("notes"),
                 ToolHints.Write,
                 (ctx, a) => ctx.Call("attachments.add", new
                 {
                     referenceId = P.Req(a, "reference_id"),
                     path = P.Req(a, "path"),
-                    mode = P.Str(a, "mode") ?? "copy",
+                    mode = P.Str(a, "mode"),
                     notes = P.Str(a, "notes"),
                 }));
 
@@ -126,6 +126,30 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     });
                 });
 
+            r.Add("citavi_verify_attachments",
+                "Checks every attachment: whether the linked path still exists on disk, " +
+                "whether a copied PDF is still in the project folder, and whether a cloud attachment is available locally. " +
+                "Reports broken paths that need fixing (e.g. a renamed folder) and cloud files that must be re-downloaded.",
+                Schema.Object()
+                    .StrArray("reference_ids")
+                    .Str("category", Schema.CategoryPathHelp)
+                    .Bool("only_broken", "Only return attachments with a problem (default: true)", defaultValue: true)
+                    .Bool("only_pdf", defaultValue: false)
+                    .Int("limit", min: 1, max: 5000, defaultValue: 2000),
+                ToolHints.Read,
+                (ctx, a) =>
+                {
+                    var cat = P.Str(a, "category");
+                    return ctx.Call("attachments.verify", new
+                    {
+                        referenceIds = P.OptStrList(a, "reference_ids"),
+                        categoryPath = cat != null ? new[] { cat } : null,
+                        onlyBroken = P.Bool(a, "only_broken", true),
+                        onlyPdf = P.Bool(a, "only_pdf", false),
+                        limit = P.Int(a, "limit", 2000),
+                    });
+                });
+
             r.Add("citavi_download_attachments",
                 "Downloads attachments and stores them in a local folder, including from Citavi Cloud projects.\n\n" +
                 "Citavi downloads cloud files itself with your Citavi login (including files uploaded by other people " +
@@ -138,8 +162,8 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     .Str("category", Schema.CategoryPathHelp)
                     .Str("query")
                     .Str("target_folder", @"Target folder, e.g. C:\Users\...\Thesis\PDFs. Empty = default folder from config.json (Documents\citavi-mcp\Downloads)")
-                    .Str("naming", "citation = 'Author Year - Title.pdf', original = file name as in Citavi",
-                        enumValues: new[] { "citation", "original" }, defaultValue: "citation")
+                    .Str("naming", "citation = 'Author Year - Title.pdf', original = file name as in Citavi (omit to use defaultDownloadNaming from config.json, default 'citation')",
+                        enumValues: new[] { "citation", "original" })
                     .Bool("only_pdf", defaultValue: true)
                     .Bool("overwrite", defaultValue: false)
                     .Int("timeout_seconds", min: 10, max: 3600, defaultValue: 300)
@@ -155,7 +179,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                         categoryPath = cat != null ? new[] { cat } : null,
                         query = P.Str(a, "query"),
                         targetFolder = P.Str(a, "target_folder"),
-                        naming = P.Str(a, "naming") ?? "citation",
+                        naming = P.Str(a, "naming"),
                         onlyPdf = P.Bool(a, "only_pdf", true),
                         overwrite = P.Bool(a, "overwrite", false),
                         timeoutSeconds = P.Int(a, "timeout_seconds", 300),
