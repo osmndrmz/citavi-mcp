@@ -234,7 +234,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 return ctx.Session.Project;
 
             var ping = ctx.Call("system.ping") as JObject;
-            var project = (string)ping?["project"]?["name"];
+            var project = (string)(ping?["project"] as JObject)?["name"];
             if (string.IsNullOrWhiteSpace(project))
                 throw new ToolException("No Citavi project is open or selected. Use citavi_open_project or citavi_select_project.");
             return project;
