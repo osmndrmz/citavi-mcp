@@ -31,7 +31,7 @@ namespace CitaviMcp.AddOn.Fulltext
 
             if (existing != null)
             {
-                existing.RebuildLookups();
+                // Read only: searches use the same object while the build runs.
                 foreach (var r in existing.References)
                     existingById[r.ReferenceId] = r;
                 foreach (var c in existing.Chunks)

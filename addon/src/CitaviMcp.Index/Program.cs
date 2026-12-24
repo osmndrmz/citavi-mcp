@@ -140,8 +140,9 @@ namespace CitaviMcp.Index
                 responseObj = new Dictionary<string, object>
                 {
                     ["ok"] = false,
-                    ["error"] = new Dictionary<string, object> { ["code"] = "internal_error", ["message"] = ex.Message },
+                    ["error"] = new Dictionary<string, object> { ["code"] = "internal_error", ["message"] = ex.GetType().Name + ": " + ex.Message },
                 };
+                Log("Request " + ctx.Request.Url.AbsolutePath + " failed: " + ex);
             }
 
             try
@@ -270,10 +271,11 @@ namespace CitaviMcp.Index
                 }
                 catch (Exception ex)
                 {
+                    Log("Index build failed: " + ex);
                     lock (job.Sync)
                     {
                         job.Summary.State = "failed";
-                        job.Summary.Error = ex.Message;
+                        job.Summary.Error = ex.GetType().Name + ": " + ex.Message;
                         job.Summary.CurrentReference = null;
                     }
                 }
@@ -568,6 +570,20 @@ namespace CitaviMcp.Index
                 ["project"] = project,
                 ["cancelling"] = cancelling,
             };
+        }
+
+        /// <summary>Appends to the log of the add-on, so that both processes can be read in one place.</summary>
+        private static void Log(string message)
+        {
+            try
+            {
+                var path = Path.Combine(Path.GetDirectoryName(AddonRpcClient.ConfigPath()), "citavi-mcp.log");
+                File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [index] {message}{Environment.NewLine}");
+            }
+            catch
+            {
+                // Logging must never break the index.
+            }
         }
 
         private static Bm25Index GetOrLoadIndex(string project)
