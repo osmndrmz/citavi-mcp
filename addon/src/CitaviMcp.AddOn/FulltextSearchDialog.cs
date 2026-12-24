@@ -50,6 +50,7 @@ namespace CitaviMcp.AddOn
         private static readonly Dictionary<Form, FulltextSearchDialog> OpenDialogs =
             new Dictionary<Form, FulltextSearchDialog>();
 
+        private readonly bool _embedded;
         private readonly Form _mainForm;
         private readonly string _projectName;
 
@@ -59,6 +60,7 @@ namespace CitaviMcp.AddOn
 
         private readonly ComboBox _cmbSourceType;
         private readonly ComboBox _cmbLanguage;
+        private readonly ComboBox _cmbMode;
         private readonly CheckBox _chkIncludeRefs;
         private readonly NumericUpDown _numPerRef;
         private readonly NumericUpDown _numLimit;
@@ -83,8 +85,9 @@ namespace CitaviMcp.AddOn
         private string _selectedShortCitation;
         private System.Windows.Forms.Timer _pdfNavTimer;
 
-        private FulltextSearchDialog(Form mainForm, string projectName)
+        private FulltextSearchDialog(Form mainForm, string projectName, bool embedded = false)
         {
+            _embedded = embedded;
             _mainForm = mainForm;
             _projectName = projectName ?? "";
 
@@ -208,6 +211,24 @@ namespace CitaviMcp.AddOn
             _cmbLanguage.SelectedIndex = 0;
             filterFlow.Controls.Add(_cmbLanguage);
 
+            filterFlow.Controls.Add(new Label
+            {
+                Text = "Match:",
+                AutoSize = true,
+                Margin = new Padding(0, 5, 4, 0),
+            });
+
+            _cmbMode = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Width = 118,
+                Margin = new Padding(0, 1, 12, 0),
+            };
+            // Order must match SearchModes.
+            _cmbMode.Items.AddRange(new object[] { "Words + meaning", "Words only", "Meaning only" });
+            _cmbMode.SelectedIndex = 0;
+            filterFlow.Controls.Add(_cmbMode);
+
             _chkIncludeRefs = new CheckBox
             {
                 Text = "Include refs & appendix",
@@ -253,7 +274,7 @@ namespace CitaviMcp.AddOn
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "  (separate EN/TR/AR queries with ';')",
+                Text = "(';' separates queries)",
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Margin = new Padding(8, 5, 0, 0),
@@ -405,7 +426,19 @@ namespace CitaviMcp.AddOn
             Controls.Add(topPanel);
 
             AcceptButton = _btnSearch;
-            CancelButton = _btnClose;
+            if (_embedded)
+            {
+                // Lives inside a tab of Citavi's search window: no frame, and Esc belongs to that window.
+                TopLevel = false;
+                FormBorderStyle = FormBorderStyle.None;
+                MinimumSize = Size.Empty;
+                Dock = DockStyle.Fill;
+                _btnClose.Visible = false;
+            }
+            else
+            {
+                CancelButton = _btnClose;
+            }
 
             Shown += (s, e) => _txtQuery.Focus();
         }
@@ -444,11 +477,46 @@ namespace CitaviMcp.AddOn
             dlg.Show(mainForm);
         }
 
-        private void FocusQuery()
+        /// <summary>The same search screen without a window frame, for a tab in Citavi's own search window.</summary>
+        internal static FulltextSearchDialog CreateEmbedded(Form mainForm, string projectName)
+        {
+            var dlg = new FulltextSearchDialog(mainForm, projectName, embedded: true);
+            dlg.Disposed += (s, e) => dlg.StopPendingPdfNavigation();
+            return dlg;
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            // Citavi's search window would otherwise apply these keys to its own (hidden) result grid.
+            if (_embedded && IsOwnKey(keyData)) return false;
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        /// <summary>Keys that the controls of the embedded screen handle themselves.</summary>
+        internal static bool IsOwnKey(Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Enter:
+                case Keys.Delete:
+                case Keys.Control | Keys.A:
+                case Keys.Control | Keys.C:
+                case Keys.Control | Keys.V:
+                case Keys.Control | Keys.X:
+                case Keys.Control | Keys.Z:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        internal void FocusQuery()
         {
             _txtQuery.Focus();
             _txtQuery.SelectAll();
         }
+
+        private static readonly string[] SearchModes = { "auto", "lexical", "semantic" };
 
         private void RunSearchAsync()
         {
@@ -510,6 +578,7 @@ namespace CitaviMcp.AddOn
                 sourceTypes = sourceTypes,
                 sections = sections,
                 language = language,
+                mode = SearchModes[Math.Max(0, _cmbMode.SelectedIndex)],
                 limit = limit,
                 perReferenceLimit = perRefLimit,
                 context = 0,
@@ -1870,9 +1939,11 @@ namespace CitaviMcp.AddOn
             var indexed = (int?)cov["referencesIndexed"] ?? 0;
             var missing = (int?)cov["referencesMissingText"] ?? 0;
             var stale = (int?)cov["referencesStale"] ?? 0;
+            var byMeaning = (bool?)(result["semantic"] as JObject)?["used"] ?? false;
             return string.Format(
-                "{0} hit(s) ({1} candidates)  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
-                shownCount, totalCandidates, indexed, inScope, missing, stale);
+                "{0} hit(s) ({1} candidates, {6})  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
+                shownCount, totalCandidates, indexed, inScope, missing, stale,
+                byMeaning ? "by meaning" : "by words");
         }
 
         private static string FormatPageShort(string printedPage, int pdfPage, string sourceType)

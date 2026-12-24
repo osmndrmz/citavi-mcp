@@ -1,0 +1,193 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Windows.Forms;
+
+namespace CitaviMcp.AddOn
+{
+    /// <summary>
+    /// Adds a fulltext tab to Citavi's own search window (SwissAcademic.Citavi.Shell.SearchForm).
+    ///
+    /// Citavi offers no API for this and does not announce the window to add-ons, so new search windows are looked for
+    /// while Citavi is idle and the tab is added through reflection. Whatever fails here is logged and leaves Citavi's
+    /// window as it was; the separate window (Tools > Citavi MCP) does not depend on this tab.
+    /// </summary>
+    internal static class SearchTab
+    {
+        /// <summary>
+        /// Citavi reads the active workspace with Enum.Parse(tab key), also while the window closes. A name would throw
+        /// there; a number parses, and 3 is none of Quick (0), Extended (1) and SavedSearches (2).
+        /// </summary>
+        internal const string TabKey = "3";
+
+        private const string SearchFormType = "SwissAcademic.Citavi.Shell.SearchForm";
+        private const string TabPageType = "Infragistics.Win.UltraWinTabControl.UltraTabPageControl";
+        private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
+        private const int CheckEveryMs = 250;
+
+        private static readonly ConditionalWeakTable<Form, object> Seen = new ConditionalWeakTable<Form, object>();
+        private static int _lastCheck;
+
+        /// <summary>Called on Citavi's UI thread whenever it becomes idle.</summary>
+        public static void OnIdle()
+        {
+            var now = Environment.TickCount;
+            if (unchecked(now - _lastCheck) < CheckEveryMs) return;
+            _lastCheck = now;
+
+            foreach (var form in Ui.OpenForms())
+            {
+                if (form.GetType().FullName != SearchFormType || form.IsDisposed || !form.Visible) continue;
+                if (Seen.TryGetValue(form, out _)) continue;
+                Seen.Add(form, null); // one attempt per window, also when it fails
+                try
+                {
+                    Attach(form);
+                    BridgeLog.Write("Fulltext tab added to Citavi's search window");
+                }
+                catch (Exception ex)
+                {
+                    BridgeLog.Write("Fulltext tab not added to Citavi's search window: " + ex.GetBaseException());
+                }
+            }
+        }
+
+        private static void Attach(Form searchForm)
+        {
+            var mainForm = MainFormOf(searchForm) ?? throw new InvalidOperationException("No project window belongs to the search window.");
+            var tabControl = Field(searchForm, "mainTabControl") as Control
+                             ?? throw new InvalidOperationException("SearchForm.mainTabControl not found.");
+            var tabs = Cv.Get(tabControl, "Tabs");
+            if ((bool)Cv.Call(tabs, "Exists", TabKey)) return;
+
+            var page = (Control)Activator.CreateInstance(Cv.RequireType(TabPageType));
+            object tab = null;
+            try
+            {
+                tabControl.Controls.Add(page);
+                tab = Cv.Call(tabs, "Add", TabKey, Title());
+                tab.GetType().GetProperty("TabPage").SetValue(tab, page, null);
+
+                var changed = tabControl.GetType().GetEvent("SelectedTabChanged")
+                              ?? throw new InvalidOperationException("The tab control has no SelectedTabChanged event.");
+                var content = new Content(searchForm, mainForm, tabControl, page);
+                changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, nameof(Content.OnSelectedTabChanged)));
+            }
+            catch
+            {
+                if (tab != null) Cv.Call(tabs, "Remove", tab);
+                page.Dispose();
+                throw;
+            }
+
+            searchForm.FormClosing += (s, e) =>
+            {
+                try { ForgetTab(); }
+                catch (Exception ex) { BridgeLog.Write("Fulltext tab: last search tab not reset: " + ex.GetBaseException().Message); }
+            };
+        }
+
+        /// <summary>Shows our search screen while the tab is selected.</summary>
+        private sealed class Content
+        {
+            private readonly Form _searchForm;
+            private readonly SwissAcademic.Citavi.Shell.MainForm _mainForm;
+            private readonly Control _tabControl;
+            private readonly Control _page;
+            private FulltextSearchDialog _screen;
+            private IButtonControl _citaviAcceptButton;
+
+            public Content(Form searchForm, SwissAcademic.Citavi.Shell.MainForm mainForm, Control tabControl, Control page)
+            {
+                _searchForm = searchForm;
+                _mainForm = mainForm;
+                _tabControl = tabControl;
+                _page = page;
+            }
+
+            private bool IsSelected => Cv.GetString(Cv.Get(_tabControl, "SelectedTab"), "Key") == TabKey;
+
+            /// <summary>Runs after Citavi's own handler. Pages of this control are not reliably hidden, so the event is used.</summary>
+            public void OnSelectedTabChanged(object sender, EventArgs e)
+            {
+                try
+                {
+                    if (_searchForm.IsDisposed || _searchForm.Disposing) return;
+                    if (IsSelected) Enter();
+                    else Leave();
+                }
+                catch (Exception ex)
+                {
+                    BridgeLog.Write("Fulltext tab failed: " + ex);
+                }
+            }
+
+            private void Enter()
+            {
+                // Built when first shown, so that Citavi's own search opens as fast as before.
+                if (_screen == null)
+                {
+                    _screen = FulltextSearchDialog.CreateEmbedded(_mainForm, Projects.NameOf(_mainForm));
+                    _page.Controls.Add(_screen);
+                    _screen.Show();
+                }
+                _screen.BringToFront();
+                if (_searchForm.AcceptButton != null) _citaviAcceptButton = _searchForm.AcceptButton;
+                _searchForm.AcceptButton = null; // Enter searches in our screen, not in Citavi's quick search
+                _searchForm.BeginInvoke((Action)(() =>
+                {
+                    if (!_screen.IsDisposed && IsSelected) _screen.FocusQuery();
+                }));
+            }
+
+            private void Leave()
+            {
+                // Citavi may already have set the button of the newly selected tab.
+                if (_searchForm.AcceptButton == null) _searchForm.AcceptButton = _citaviAcceptButton;
+                _citaviAcceptButton = null;
+            }
+        }
+
+        /// <summary>Citavi has just stored our tab as the one to reopen; put a tab there that it knows without the add-on.</summary>
+        private static void ForgetTab()
+        {
+            var engine = Cv.StaticValue(Cv.RequireType("SwissAcademic.Citavi.Shell.Program"), "Engine");
+            var settings = Cv.Get(engine, "Settings");
+            if (settings == null) return;
+            foreach (var group in settings.GetType().GetProperties().Where(p => p.PropertyType.Name == "GeneralUISettings" && p.GetIndexParameters().Length == 0))
+            {
+                var general = group.GetValue(settings, null);
+                var last = general?.GetType().GetProperty("LastSearchFormWorkspace");
+                if (last == null) continue;
+                var value = last.GetValue(general, null);
+                if (!Enum.IsDefined(last.PropertyType, value)) last.SetValue(general, Enum.Parse(last.PropertyType, "Quick"), null);
+            }
+        }
+
+        private static SwissAcademic.Citavi.Shell.MainForm MainFormOf(Form searchForm)
+        {
+            var forms = Bootstrap.GetOpenForms();
+            var shell = Cv.Get(searchForm, "ProjectShell");
+            return shell == null
+                ? (forms.Count == 1 ? forms[0] : null)
+                : forms.FirstOrDefault(f => ReferenceEquals(Cv.Get(f, "ProjectShell"), shell));
+        }
+
+        private static object Field(object obj, string name)
+        {
+            for (var t = obj.GetType(); t != null; t = t.BaseType)
+            {
+                var f = t.GetField(name, Any | BindingFlags.DeclaredOnly);
+                if (f != null) return f.GetValue(obj);
+            }
+            return null;
+        }
+
+        private static string Title() =>
+            CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "tr" || CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr"
+                ? "Tam metin / Anlamsal"
+                : "Fulltext / Semantic";
+    }
+}

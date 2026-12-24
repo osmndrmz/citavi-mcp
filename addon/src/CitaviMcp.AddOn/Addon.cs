@@ -36,6 +36,12 @@ namespace CitaviMcp.AddOn
             ToolsMenu.Attach(mainForm);
         }
 
+        public override void OnApplicationIdle(MainForm mainForm)
+        {
+            base.OnApplicationIdle(mainForm);
+            SearchTab.OnIdle();
+        }
+
         public override void OnBeforePerformingCommand(MainForm mainForm, BeforePerformingCommandEventArgs e)
         {
             if (ToolsMenu.HandleCommand(mainForm, e?.Key))
