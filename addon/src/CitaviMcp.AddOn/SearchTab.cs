@@ -17,10 +17,11 @@ namespace CitaviMcp.AddOn
     internal static class SearchTab
     {
         /// <summary>
-        /// Citavi reads the active workspace with Enum.Parse(tab key), also while the window closes. A name would throw
-        /// there; a number parses, and 3 is none of Quick (0), Extended (1) and SavedSearches (2).
+        /// Citavi derives the active workspace with Enum.Parse(tab key), also when idle and while the window closes, and
+        /// then uses the result grid of that workspace. The key must therefore parse to a workspace that exists, without
+        /// being the key of one of Citavi's own tabs: "0" is SearchFormWorkspace.Quick, whose tab has the key "Quick".
         /// </summary>
-        internal const string TabKey = "3";
+        internal const string TabKey = "0";
 
         private const string SearchFormType = "SwissAcademic.Citavi.Shell.SearchForm";
         private const string TabPageType = "Infragistics.Win.UltraWinTabControl.UltraTabPageControl";
@@ -91,12 +92,6 @@ namespace CitaviMcp.AddOn
                 Undo(tabControl, tabs, before, selected, selectedBefore);
                 throw;
             }
-
-            searchForm.FormClosing += (s, e) =>
-            {
-                try { ForgetTab(); }
-                catch (Exception ex) { BridgeLog.Write("Fulltext tab: last search tab not reset: " + ex.GetBaseException().Message); }
-            };
         }
 
         /// <summary>Takes a half-added tab out again: left selected, it would make Citavi's window fail when it closes.</summary>
@@ -149,7 +144,7 @@ namespace CitaviMcp.AddOn
 
             /// <summary>
             /// The toolbars manager handles Enter, Ctrl+A, Ctrl+C and others before any control sees them, and its commands
-            /// fail when none of Citavi's own tabs is selected.
+            /// would act on the hidden results of the quick search.
             /// </summary>
             public void TakeShortcuts(object toolbarsManager)
             {
@@ -207,22 +202,6 @@ namespace CitaviMcp.AddOn
                 // Citavi may already have set the button of the newly selected tab.
                 if (_searchForm.AcceptButton == null) _searchForm.AcceptButton = _citaviAcceptButton;
                 _citaviAcceptButton = null;
-            }
-        }
-
-        /// <summary>Citavi has just stored our tab as the one to reopen; put a tab there that it knows without the add-on.</summary>
-        private static void ForgetTab()
-        {
-            var engine = Cv.StaticValue(Cv.RequireType("SwissAcademic.Citavi.Shell.Program"), "Engine");
-            var settings = Cv.Get(engine, "Settings");
-            if (settings == null) return;
-            foreach (var group in settings.GetType().GetProperties().Where(p => p.PropertyType.Name == "GeneralUISettings" && p.GetIndexParameters().Length == 0))
-            {
-                var general = group.GetValue(settings, null);
-                var last = general?.GetType().GetProperty("LastSearchFormWorkspace");
-                if (last == null) continue;
-                var value = last.GetValue(general, null);
-                if (!Enum.IsDefined(last.PropertyType, value)) last.SetValue(general, Enum.Parse(last.PropertyType, "Quick"), null);
             }
         }
 

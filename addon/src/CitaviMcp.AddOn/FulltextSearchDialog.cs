@@ -505,7 +505,7 @@ namespace CitaviMcp.AddOn
 
         protected override bool ProcessKeyPreview(ref Message m)
         {
-            // Citavi's window previews keys for its grids and fails when none of its own tabs is selected. Only Esc is its.
+            // Citavi's window previews keys for its own (hidden) grids. Only Esc is meant for it.
             if (_embedded && (Keys)m.WParam.ToInt64() != Keys.Escape) return false;
             return base.ProcessKeyPreview(ref m);
         }

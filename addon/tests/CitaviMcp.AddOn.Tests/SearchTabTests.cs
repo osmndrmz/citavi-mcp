@@ -9,10 +9,11 @@ namespace CitaviMcp.AddOn.Tests
         private enum Workspace { Quick, Extended, SavedSearches }
 
         [Fact]
-        public void TabKey_ParsesAsWorkspaceButIsNoneOfCitavisTabs()
+        public void TabKey_ParsesAsExistingWorkspaceButIsNotTheKeyOfCitavisTab()
         {
-            var parsed = Enum.Parse(typeof(Workspace), SearchTab.TabKey); // what Citavi does with the key, also on closing
-            Assert.False(Enum.IsDefined(typeof(Workspace), parsed));
+            var parsed = Enum.Parse(typeof(Workspace), SearchTab.TabKey); // what Citavi does with the key, also when idle
+            Assert.True(Enum.IsDefined(typeof(Workspace), parsed));
+            Assert.False(Enum.IsDefined(typeof(Workspace), SearchTab.TabKey)); // Citavi's keys are the names
         }
 
         [Fact]
