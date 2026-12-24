@@ -160,6 +160,10 @@ namespace CitaviMcp.AddOn.Tests
             Assert.Equal(2, rects.Count);
 
             Assert.Empty(PassageLocator.Locate(words, "والمباشر ضامن وإن لم يكن متعديا"));
+
+            var term = Assert.Single(PassageLocator.LocateTerms(words, new[] { "المتسبب", "لا" }, 10)); // two letters are too few
+            Assert.Equal(new[] { 350.0, 700.0, 390.0, 712.0 }, PassageLocator.LineRectangles(new[] { term })[0]);
+            Assert.Empty(PassageLocator.LocateTerms(words, new[] { "المباشر" }, 10));
         }
 
         [Fact]

@@ -24,5 +24,13 @@ namespace CitaviMcp.AddOn.Tests
             Assert.False(FulltextSearchDialog.IsOwnKey(Keys.Escape));
             Assert.False(FulltextSearchDialog.IsOwnKey(Keys.F1));
         }
+
+        [Fact]
+        public void PassageKeepsItsPlaceInASmallWindow()
+        {
+            Assert.Equal(330, FulltextSearchDialog.ListHeight(604, 60, 60, 4));
+            Assert.Equal(66, FulltextSearchDialog.ListHeight(124, 60, 54, 4));
+            Assert.Equal(0, FulltextSearchDialog.ListHeight(100, 60, 60, 4));
+        }
     }
 }

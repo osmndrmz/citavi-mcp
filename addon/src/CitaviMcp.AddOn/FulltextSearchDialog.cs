@@ -8,6 +8,7 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using CitaviMcp.AddOn.Fulltext;
 using Newtonsoft.Json.Linq;
 using static CitaviMcp.AddOn.UiText;
 
@@ -371,10 +372,18 @@ namespace CitaviMcp.AddOn
             {
                 Dock = DockStyle.Fill,
                 Orientation = Orientation.Horizontal,
-                SplitterDistance = 260,
-                Panel1MinSize = 140,
-                Panel2MinSize = 140,
+                Panel1MinSize = 60,
+                Panel2MinSize = 60,
                 Padding = new Padding(10, 0, 10, 4),
+            };
+            // Keep the passage visible in a small window; once the user has moved the splitter, leave it alone.
+            var splitterMovedByUser = false;
+            split.SplitterMoving += (s, e) => splitterMovedByUser = true;
+            split.SizeChanged += (s, e) =>
+            {
+                if (splitterMovedByUser) return;
+                var distance = ListHeight(split.Height, split.Panel1MinSize, split.Panel2MinSize, split.SplitterWidth);
+                if (distance > 0) split.SplitterDistance = distance;
             };
 
             _lstHits = new ListView
@@ -452,6 +461,13 @@ namespace CitaviMcp.AddOn
             }
 
             Shown += (s, e) => _txtQuery.Focus();
+        }
+
+        /// <summary>Height of the result list above the passage, or 0 when there is no room for both.</summary>
+        internal static int ListHeight(int height, int minList, int minPassage, int splitter)
+        {
+            var room = height - splitter;
+            return room < minList + minPassage ? 0 : Math.Min(room - minPassage, Math.Max(minList, room * 55 / 100));
         }
 
         public static void ShowOrActivate(Form mainForm, string projectName)
@@ -1125,6 +1141,28 @@ namespace CitaviMcp.AddOn
                                 if (remaining <= 0) break;
                                 matchedCount += RunPageTextSearch(doc, searchType, hltsType, runMethod, term, page, remaining,
                                     ref combinedHlts, matchedRects);
+                            }
+                        }
+
+                        // PDFTron's search misses most Arabic text that its text extraction reads correctly.
+                        if (matchedCount == 0)
+                        {
+                            var words = PdfHighlights.ReadWords(doc, page);
+                            var found = PassageLocator.LocateTerms(words, queryTerms, 10);
+                            matchedCount = found.Count;
+                            foreach (var word in found)
+                            {
+                                matchedRects.AddRange(PassageLocator.LineRectangles(new[] { word }));
+                            }
+
+                            // Found by meaning: none of the search words is on the page, so mark the passage itself.
+                            if (matchedCount == 0)
+                            {
+                                foreach (var passage in PassageLocator.Locate(words, passageText).Take(1))
+                                {
+                                    matchedCount++;
+                                    matchedRects.AddRange(PassageLocator.LineRectangles(passage));
+                                }
                             }
                         }
 

@@ -24,6 +24,7 @@ namespace CitaviMcp.AddOn.Fulltext
     public static class PassageLocator
     {
         private const int MinLetters = 8;
+        private const int MinTermLetters = 3;
         private const int AnchorLetters = 20;
         private const double AnchorLengthTolerance = 0.15;
 
@@ -53,6 +54,25 @@ namespace CitaviMcp.AddOn.Fulltext
             }
             return new List<List<PageWord>>();
         }
+
+        /// <summary>
+        /// The words of a page that contain one of the search terms, in either letter direction. Single words are too
+        /// short for <see cref="Locate"/>, which joins the page into one string and would match across word borders.
+        /// </summary>
+        public static List<PageWord> LocateTerms(IReadOnlyList<PageWord> words, IEnumerable<string> terms, int maxWords)
+        {
+            var wanted = (terms ?? Enumerable.Empty<string>()).Select(Letters).Where(t => t.Length >= MinTermLetters).Distinct().ToList();
+            if (words == null || wanted.Count == 0) return new List<PageWord>();
+
+            var matches = words.Where(w => ContainsAny(Letters(w.Text), wanted)).Take(maxWords).ToList();
+            if (matches.Count > 0) return matches;
+
+            var reversed = wanted.Where(t => t.Any(IsArabic)).Select(t => new string(t.Reverse().ToArray())).ToList();
+            return words.Where(w => ContainsAny(Letters(w.Text), reversed)).Take(maxWords).ToList();
+        }
+
+        private static bool ContainsAny(string word, List<string> terms) =>
+            terms.Any(t => word.IndexOf(t, StringComparison.Ordinal) >= 0);
 
         /// <summary>One rectangle (minX, minY, maxX, maxY) per line.</summary>
         public static List<double[]> LineRectangles(IEnumerable<PageWord> words) =>

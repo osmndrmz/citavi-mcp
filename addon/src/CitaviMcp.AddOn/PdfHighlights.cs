@@ -116,7 +116,8 @@ namespace CitaviMcp.AddOn
             }
         }
 
-        private static List<PageWord> ReadWords(object doc, int pageNumber)
+        /// <summary>The words of a page with their rectangles. An open document must be locked for reading by the caller.</summary>
+        internal static List<PageWord> ReadWords(object doc, int pageNumber)
         {
             var words = new List<PageWord>();
             var extractor = Activator.CreateInstance(Cv.RequireType("pdftron.PDF.TextExtractor"));
