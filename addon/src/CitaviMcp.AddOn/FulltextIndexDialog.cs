@@ -308,6 +308,13 @@ namespace CitaviMcp.AddOn
                     sb.AppendLine($"Status: {headerState}");
                     sb.AppendLine($"Indexed references: {indexedRefs} / {totalRefs}   Chunks: {chunks}   Sidecars: {sidecars}");
                     sb.AppendLine($"Missing text: {missingText}   Missing local PDF: {missingLocal}   Errors: {errors}");
+                    if (payload["semantic"] is JObject semantic)
+                    {
+                        sb.AppendLine($"Semantic search: {(int?)semantic["embeddedChunks"] ?? 0} / {(int?)semantic["totalChunks"] ?? 0} chunks ({(string)semantic["state"]})");
+                        var semanticErr = (string)semantic["error"];
+                        if (!string.IsNullOrWhiteSpace(semanticErr))
+                            sb.AppendLine($"Semantic search error: {Truncate(semanticErr, 90)}");
+                    }
                     if (!string.IsNullOrWhiteSpace(lastBuilt))
                         sb.AppendLine($"Last built (UTC): {lastBuilt}");
                     var buildErr = (string)build?["error"];

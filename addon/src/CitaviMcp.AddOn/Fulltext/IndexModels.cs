@@ -93,6 +93,9 @@ namespace CitaviMcp.AddOn.Fulltext
         public int PerReferenceLimit { get; set; }
         public int Context { get; set; }
         public int MaxHitChars { get; set; } = 1000;
+
+        /// <summary>False = rank by meaning only (requires vector similarities).</summary>
+        public bool UseLexical { get; set; } = true;
     }
 
     public sealed class PassageNeighbour
@@ -115,7 +118,8 @@ namespace CitaviMcp.AddOn.Fulltext
         public string TextSource { get; set; }
         public string SourceType { get; set; }
         public double Score { get; set; }
-        public string MatchedBy { get; set; }
+        public string MatchedBy { get; set; } // lexical | semantic | lexical+semantic
+        public double? Similarity { get; set; }
         public string Text { get; set; }
         public bool Truncated { get; set; }
         public bool SecondaryClaim { get; set; }

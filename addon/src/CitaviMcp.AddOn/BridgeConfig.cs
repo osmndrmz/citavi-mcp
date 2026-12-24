@@ -22,8 +22,20 @@ namespace CitaviMcp.AddOn
         [JsonProperty("token")] public string Token { get; set; }
         [JsonProperty("readOnly")] public bool ReadOnly { get; set; }
 
-        /// <summary>Reserved vector embedding mode (ADR 0003 Phase 3): off | local | endpoint.</summary>
+        /// <summary>
+        /// Embedding service for semantic search (ADR 0003 Phase 3), read by citavi-index.exe:
+        /// local (default) = this computer only | endpoint = remote API allowed | off.
+        /// </summary>
         [JsonProperty("embeddings", NullValueHandling = NullValueHandling.Ignore)] public string Embeddings { get; set; }
+
+        /// <summary>Base address of an OpenAI-compatible API. Default: Ollama, http://127.0.0.1:11434/v1.</summary>
+        [JsonProperty("embeddingUrl", NullValueHandling = NullValueHandling.Ignore)] public string EmbeddingUrl { get; set; }
+
+        /// <summary>Embedding model name. Changing it requires a new build with semantic=true.</summary>
+        [JsonProperty("embeddingModel", NullValueHandling = NullValueHandling.Ignore)] public string EmbeddingModel { get; set; }
+
+        /// <summary>API key of a remote service. The variable CITAVI_MCP_EMBEDDING_API_KEY takes precedence.</summary>
+        [JsonProperty("embeddingApiKey", NullValueHandling = NullValueHandling.Ignore)] public string EmbeddingApiKey { get; set; }
 
         /// <summary>Maximum seconds one command may wait for Citavi's UI thread (0 = default 300).</summary>
         [JsonProperty("uiTimeoutSeconds", DefaultValueHandling = DefaultValueHandling.Ignore)] public int UiTimeoutSeconds { get; set; }

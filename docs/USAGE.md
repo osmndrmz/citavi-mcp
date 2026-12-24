@@ -32,6 +32,10 @@ The add-on creates `%APPDATA%\citavi-mcp\config.json` on first run with minimal 
 | `highlightColors` | — | Per-type PDF highlight `#RRGGBB` colors: keys `direct`, `indirect`, `summary`, `comment`. |
 | `autoOpenProjects` | — | Array of project names from Citavi's start window to open automatically on startup. |
 | `fulltextFolder` | — | Optional folder with external fulltext sidecar `.txt` files (`docs/FULLTEXT-SIDECAR.md`). |
+| `embeddings` | `"local"` | Semantic search service: `"local"` (this computer only), `"endpoint"` (a remote API is allowed), or `"off"`. See [Semantic search](#semantic-search). |
+| `embeddingUrl` | `http://127.0.0.1:11434/v1` | Base address of an OpenAI-compatible embeddings API. The default is Ollama. |
+| `embeddingModel` | `bge-m3` | Embedding model name. Required for `"endpoint"`. |
+| `embeddingApiKey` | — | API key of a remote service. The environment variable `CITAVI_MCP_EMBEDDING_API_KEY` takes precedence and keeps the key out of the file. |
 | `downloadFolder` | `Documents\citavi-mcp\Downloads` | Default target folder for `citavi_download_attachments`. |
 | `citationStyleFolders` | — | Extra folders containing custom `.ccs` citation styles. |
 | `uiTimeoutSeconds` | `300` | Maximum seconds a command waits for Citavi's UI thread. |
@@ -58,6 +62,25 @@ Example customization (keep `token` as generated):
   }
 }
 ```
+
+### Semantic search
+
+Word search finds what is written; semantic search also finds passages with the same meaning, including in another language. It is off until you ask for it:
+
+1. Provide an embedding model. citavi-mcp never downloads one.
+   - **On this computer:** any service with an OpenAI-compatible `/v1/embeddings` address, such as Ollama (default) or LM Studio (`"embeddingUrl": "http://127.0.0.1:1234/v1"`). Set `embeddingModel` to the name of the model you installed. An installed Ollama is started automatically.
+   - **Remote API:** set `embeddings`, `embeddingUrl`, `embeddingModel` and a key as below. **The text of your indexed sources, knowledge items and search queries is then sent to that service**, and it may cost money.
+
+   ```json
+   "embeddings": "endpoint",
+   "embeddingUrl": "https://api.example.com/v1",
+   "embeddingModel": "<model name>",
+   "embeddingApiKey": "<key>"
+   ```
+2. Restart Citavi so that the settings are read.
+3. Run `citavi_index_build` with `semantic: true` once per project. Embedding runs in the background, continues after a restart, and is kept up to date by later index builds. `citavi_index_status` shows the progress.
+
+`citavi_search_fulltext` and Citavi's own Fulltext Search window then combine words and meaning automatically. If the service cannot be reached, search falls back to words and says so in the `semantic` block. Each leading hit carries `pinpoint`, the exact sentence to cite, next to `printedPage` and `pdfPage`; `citavi_create_knowledge_item` with `highlight_in_pdf: true` marks that sentence in the PDF. How exact this is depends on the text layer: a sentence that runs over a page break is found in two parts, and a scan without a clean text layer cannot be marked. After a change of model or remote address, step 3 must be repeated: nothing is sent to a new service unasked.
 
 ---
 

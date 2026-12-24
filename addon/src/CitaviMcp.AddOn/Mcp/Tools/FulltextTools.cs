@@ -12,12 +12,18 @@ namespace CitaviMcp.AddOn.Mcp.Tools
         {
             r.Add("citavi_search_fulltext",
                 "Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. " +
-                "For multilingual projects, supply query translations in queries[] (e.g. English, Turkish, Arabic). " +
+                "With semantic search built (citavi_index_build semantic=true), passages are also found by meaning, across languages; " +
+                "hits then carry similarity and matchedBy, and the semantic block says how much of the project is covered. " +
+                "pinpoint is the exact sentence of a hit that answers the query: cite it with printedPage, and pass it with pdfPage to " +
+                "citavi_create_knowledge_item (highlight_in_pdf=true) to mark that place in the PDF. " +
+                "For multilingual projects, still supply query translations in queries[] (e.g. English, Turkish, Arabic). " +
                 "Quote Arabic and Turkish passages in their original language first and mark translations as such. " +
                 "Returns hits with page provenance, secondaryClaim warning, and a coverage summary.",
                 Schema.Object()
                     .Str("query", "Search query")
                     .StrArray("queries", "Optional query variants or translations across the project's languages")
+                    .Str("mode", "auto = words and meaning combined where available; semantic = meaning only",
+                        enumValues: new[] { "auto", "lexical", "semantic" }, defaultValue: "auto")
                     .StrArray("reference_ids")
                     .Str("category", Schema.CategoryPathHelp)
                     .StrArray("keywords")
@@ -41,6 +47,8 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                         project,
                         query,
                         queries,
+                        mode = P.Str(a, "mode"),
+                        pinpoint = true,
                         referenceIds = P.OptStrList(a, "reference_ids"),
                         category = P.Str(a, "category"),
                         keywords = P.OptStrList(a, "keywords"),
@@ -71,8 +79,12 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 });
 
             r.Add("citavi_index_build",
-                "Builds or incrementally updates the local fulltext search index for the active Citavi project.",
+                "Builds or incrementally updates the local fulltext search index for the active Citavi project. " +
+                "semantic=true also switches on search by meaning for this project: the embedding model set in config.json (default: Ollama on this computer) " +
+                "embeds the passages in the background; can take hours, resumes after interruptions, progress in citavi_index_status. " +
+                "With \"embeddings\": \"endpoint\" the text of the sources is sent to that remote API and may cost money: ask the user before semantic=true.",
                 Schema.Object()
+                    .Bool("semantic", "True = switch on semantic search for this project; later builds keep it up to date", defaultValue: false)
                     .Bool("force", "True = rebuild all references even if unchanged", defaultValue: false)
                     .StrArray("reference_ids")
                     .Str("category", Schema.CategoryPathHelp)
@@ -86,6 +98,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     {
                         project,
                         force = P.Bool(a, "force", false),
+                        semantic = P.Bool(a, "semantic", false),
                         referenceIds = P.OptStrList(a, "reference_ids"),
                         category = P.Str(a, "category"),
                         waitSeconds,
@@ -93,7 +106,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 });
 
             r.Add("citavi_index_status",
-                "Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, and build progress.",
+                "Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, build progress, and semantic search progress.",
                 Schema.Object()
                     .Str("reference_id", "Optional single reference ID to inspect")
                     .Bool("include_references", "True = list status for every reference", defaultValue: false),
@@ -201,7 +214,7 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                 });
 
             r.Add("citavi_index_clear",
-                "Deletes the local fulltext index files for the active project (does not modify the Citavi project). Requires confirm=true.",
+                "Deletes the local fulltext index files, including semantic embeddings, for the active project (does not modify the Citavi project). Requires confirm=true.",
                 Schema.Object()
                     .Bool("confirm", Schema.ConfirmHelp, defaultValue: false),
                 ToolHints.Read,

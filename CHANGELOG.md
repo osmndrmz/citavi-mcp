@@ -6,6 +6,8 @@ versioning after [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Semantic search across languages (ADR 0003, Phase 3): `citavi_index_build semantic=true` embeds passages through a local or remote OpenAI-compatible API; `citavi_search_fulltext` combines words and meaning (`mode`), and reports `similarity`, `matchedBy` and coverage. New settings `embeddings`, `embeddingUrl`, `embeddingModel`, `embeddingApiKey` ([docs/USAGE.md](docs/USAGE.md#semantic-search)).
+- Citations to the exact place: `citavi_search_fulltext` returns `pinpoint`, the verbatim sentence of a hit that answers the query, and PDF search and highlighting now find Arabic passages word by word where PDFTron's own search misses them.
 - Native **Tools > Citavi MCP** submenu inside Citavi project windows (`ToolsMenu.cs`, `ClientIntegrations.cs`) with auto-detection and one-click Add/Update/Remove for installed AI clients (Claude Desktop including Store/MSIX, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf).
 - Custom embedded PNG/SVG icon assets (`Assets/Icons/`, `MenuIcons.cs`) exposed both in Citavi's **Tools > Citavi MCP** menu and in MCP `serverInfo.icons`.
 - Standalone zero-dependency `.NET Framework 4.8` stdio shim `citavi-mcp.exe` (`addon/src/CitaviMcp.Stdio`) with BOM-less UTF-8 stdio, Citavi auto-start, MSIX `%APPDATA%` fallback, and `DELETE /mcp` cleanup.
@@ -16,6 +18,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 - [ADR 0002](docs/adr/0002-native-csharp-mcp-and-stdio-shim.md) documenting the native C# architecture.
 
 ### Changed
+- Fulltext index: body text that merely starts with a word such as "ملحق", and chapter bibliographies in the first half of a source, no longer hide all following pages from the default search. Existing indexes are rebuilt on the next `citavi_index_build`.
 - Fixed `citavi_status` and status dialog to report the true Citavi application version (`citaviVersion`), separate `addonVersion`, and attribution (`Osman Durmaz`), and removed legacy `"bridge"` terminology from UI surfaces.
 - Standardized all 84 MCP tool identifiers on the `citavi_` prefix (`citavi_*`) to prevent naming collisions alongside other MCP servers.
 - MCP server identity reported as `"Citavi"` (`serverInfo.name` and client configuration key).

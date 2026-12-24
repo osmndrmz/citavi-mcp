@@ -30,13 +30,7 @@ namespace CitaviMcp.AddOn.Fulltext
             {
                 var c = nfkc[i];
 
-                // Soft hyphen, zero-width characters, BOM
-                if (c == '\u00AD' || c == '\u200B' || c == '\u200C' || c == '\u200D' || c == '\uFEFF')
-                    continue;
-
-                // Arabic harakat and tatweel
-                if ((c >= '\u064B' && c <= '\u065F') || c == '\u0670' || c == '\u0640')
-                    continue;
+                if (IsInvisible(c) || IsArabicMark(c)) continue;
 
                 // Arabic-Indic and Extended Arabic-Indic (Persian) digits
                 if (c >= '\u0660' && c <= '\u0669')
@@ -115,6 +109,34 @@ namespace CitaviMcp.AddOn.Fulltext
 
             return sb.ToString();
         }
+
+        /// <summary>
+        /// Prepares text for an embedding model: unlike <see cref="NormalizeForMatching"/> it keeps case, punctuation
+        /// and letter forms, and only drops what costs tokens without adding meaning (harakat, tatweel, invisible characters).
+        /// </summary>
+        public static string CleanForEmbedding(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+
+            var nfkc = text.Normalize(NormalizationForm.FormKC);
+            var sb = new StringBuilder(nfkc.Length);
+            for (var i = 0; i < nfkc.Length; i++)
+            {
+                var c = nfkc[i];
+                if (IsInvisible(c) || IsArabicMark(c)) continue;
+                if (!char.IsWhiteSpace(c)) sb.Append(c);
+                else if (sb.Length > 0 && sb[sb.Length - 1] != ' ') sb.Append(' ');
+            }
+            return sb.ToString().Trim();
+        }
+
+        // Soft hyphen, zero-width characters, BOM
+        private static bool IsInvisible(char c) =>
+            c == '\u00AD' || c == '\u200B' || c == '\u200C' || c == '\u200D' || c == '\uFEFF';
+
+        // Arabic harakat and tatweel
+        private static bool IsArabicMark(char c) =>
+            (c >= '\u064B' && c <= '\u065F') || c == '\u0670' || c == '\u0640';
 
         /// <summary>Splits normalized text into contiguous alphanumeric word tokens.</summary>
         public static List<string> TokenizeWords(string text)

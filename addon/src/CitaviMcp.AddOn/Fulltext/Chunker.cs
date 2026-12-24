@@ -12,6 +12,9 @@ namespace CitaviMcp.AddOn.Fulltext
     /// </summary>
     public static class Chunker
     {
+        /// <summary>Raise when chunking or section rules change, so that existing indexes are rebuilt.</summary>
+        internal const int RulesVersion = 2;
+
         private const int TargetWords = 250;
         private const int MaxWords = 350;
         private const string YearPattern = @"(?:1[89]|20)\d{2}[a-z]?";
@@ -30,7 +33,7 @@ namespace CitaviMcp.AddOn.Fulltext
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled));
 
         private static readonly Lazy<Regex> AppendixHeading = new Lazy<Regex>(() => new Regex(
-            @"^\s*(?:appendix|anhang|ekler|ek\s+\d+|الملاحق|ملحق)\b",
+            @"^\s*(?:(?:appendix|anhang)(?:\s+[A-Z0-9]{1,3})?(?:\s*[:.–-].{0,80})?|ekler|ek\s+\d+(?:\s*[:.–-].{0,80})?|(?:ال)?ملاحق|(?:ال)?ملحق(?:\s+رقم)?\s*\(?\s*[0-9\u0660-\u0669]{1,3}\s*\)?(?:\s*[:.–-].{0,80})?)\s*$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Multiline | RegexOptions.Compiled));
 
         private static readonly Lazy<Regex[]> CitationPatterns = new Lazy<Regex[]>(() => new[]
@@ -66,6 +69,9 @@ namespace CitaviMcp.AddOn.Fulltext
 
             var introPage = FindIntroPage(pages);
             var activeAutoSection = introPage.HasValue ? "front" : "main";
+            // Only end matter turns the rest of a source into references/appendix. Earlier hits are chapter
+            // bibliographies or running text, and must not hide the pages after them from the default search.
+            var endMatterFrom = pages[pages.Count - 1].Page / 2;
             var safeLocation = string.IsNullOrEmpty(locationId) ? "default" : locationId;
 
             for (var p = 0; p < pages.Count; p++)
@@ -78,7 +84,7 @@ namespace CitaviMcp.AddOn.Fulltext
                 for (var g = 0; g < groups.Count; g++)
                 {
                     var group = groups[g];
-                    var section = ResolveSection(group.ExplicitSection, group.Text, page.Page, introPage, ref activeAutoSection);
+                    var section = ResolveSection(group.ExplicitSection, group.Text, page.Page, introPage, endMatterFrom, ref activeAutoSection);
                     var subTexts = SplitIfTooLong(group.Text, MaxWords);
 
                     for (var s = 0; s < subTexts.Count; s++)
@@ -374,6 +380,7 @@ namespace CitaviMcp.AddOn.Fulltext
             string text,
             int pageNumber,
             int? introPage,
+            int endMatterFrom,
             ref string activeAutoSection)
         {
             if (!string.IsNullOrWhiteSpace(explicitSection))
@@ -381,7 +388,7 @@ namespace CitaviMcp.AddOn.Fulltext
 
             if (ReferencesHeading.Value.IsMatch(text))
             {
-                activeAutoSection = "references";
+                if (pageNumber >= endMatterFrom) activeAutoSection = "references";
                 return "references";
             }
 
@@ -390,7 +397,7 @@ namespace CitaviMcp.AddOn.Fulltext
 
             if (AppendixHeading.Value.IsMatch(text))
             {
-                activeAutoSection = "appendix";
+                if (pageNumber >= endMatterFrom) activeAutoSection = "appendix";
                 return "appendix";
             }
 

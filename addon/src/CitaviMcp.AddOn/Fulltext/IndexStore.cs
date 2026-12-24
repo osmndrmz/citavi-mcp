@@ -55,6 +55,7 @@ namespace CitaviMcp.AddOn.Fulltext
         public static string ComputeReferenceFingerprint(ManifestReference r, string sidecarPath, DateTime? sidecarWriteUtc)
         {
             var sb = new StringBuilder();
+            sb.Append("rules").Append(Chunker.RulesVersion).Append('|');
             sb.Append(r.Id ?? "").Append('|');
             sb.Append(r.Abstract ?? "").Append('|');
             sb.Append(r.Notes ?? "").Append('|');

@@ -717,12 +717,13 @@ Result per file: downloaded, copied, already_there or not_available (with a note
 
 **Mode:** `Read-only`
 
-Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. For multilingual projects, supply query translations in queries[] (e.g. English, Turkish, Arabic). Quote Arabic and Turkish passages in their original language first and mark translations as such. Returns hits with page provenance, secondaryClaim warning, and a coverage summary.
+Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, abstracts, and notes. With semantic search built (citavi_index_build semantic=true), passages are also found by meaning, across languages; hits then carry similarity and matchedBy, and the semantic block says how much of the project is covered. pinpoint is the exact sentence of a hit that answers the query: cite it with printedPage, and pass it with pdfPage to citavi_create_knowledge_item (highlight_in_pdf=true) to mark that place in the PDF. For multilingual projects, still supply query translations in queries[] (e.g. English, Turkish, Arabic). Quote Arabic and Turkish passages in their original language first and mark translations as such. Returns hits with page provenance, secondaryClaim warning, and a coverage summary.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | `string` | No | — | Search query |
 | `queries` | `string[]` | No | — | Optional query variants or translations across the project's languages |
+| `mode` | `string` | No | `auto` | auto = words and meaning combined where available; semantic = meaning only One of: `auto`, `lexical`, `semantic`. |
 | `reference_ids` | `string[]` | No | — | — |
 | `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
 | `keywords` | `string[]` | No | — | — |
@@ -764,10 +765,11 @@ Returns the full exact text of an indexed chunk by chunk_id plus neighbouring co
 
 **Mode:** `Read-only`
 
-Builds or incrementally updates the local fulltext search index for the active Citavi project.
+Builds or incrementally updates the local fulltext search index for the active Citavi project. semantic=true also switches on search by meaning for this project: the embedding model set in config.json (default: Ollama on this computer) embeds the passages in the background; can take hours, resumes after interruptions, progress in citavi_index_status. With "embeddings": "endpoint" the text of the sources is sent to that remote API and may cost money: ask the user before semantic=true.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
+| `semantic` | `boolean` | No | `false` | True = switch on semantic search for this project; later builds keep it up to date |
 | `force` | `boolean` | No | `false` | True = rebuild all references even if unchanged |
 | `reference_ids` | `string[]` | No | — | — |
 | `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
@@ -777,7 +779,7 @@ Builds or incrementally updates the local fulltext search index for the active C
 
 **Mode:** `Read-only`
 
-Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, and build progress.
+Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, build progress, and semantic search progress.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -788,7 +790,7 @@ Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diag
 
 **Mode:** `Read-only`
 
-Deletes the local fulltext index files for the active project (does not modify the Citavi project). Requires confirm=true.
+Deletes the local fulltext index files, including semantic embeddings, for the active project (does not modify the Citavi project). Requires confirm=true.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

@@ -14,6 +14,10 @@ namespace CitaviMcp.Index
         public int Port { get; set; } = 8765;
         public int IndexPort { get; set; } = 8766;
         public string Token { get; set; }
+        public string Embeddings { get; set; }
+        public string EmbeddingModel { get; set; }
+        public string EmbeddingUrl { get; set; }
+        public string EmbeddingApiKey { get; set; }
     }
 
     internal sealed class AddonRpcClient
@@ -66,7 +70,17 @@ namespace CitaviMcp.Index
             var token = map.TryGetValue("token", out var tVal) ? tVal as string : null;
             if (string.IsNullOrWhiteSpace(token)) return null;
 
-            return new IndexSettings { Port = port, IndexPort = indexPort, Token = token };
+            string Text(string key) => map.TryGetValue(key, out var v) ? v as string : null;
+            return new IndexSettings
+            {
+                Port = port,
+                IndexPort = indexPort,
+                Token = token,
+                Embeddings = Text("embeddings"),
+                EmbeddingModel = Text("embeddingModel"),
+                EmbeddingUrl = Text("embeddingUrl"),
+                EmbeddingApiKey = Text("embeddingApiKey"),
+            };
         }
 
         public Dictionary<string, object> Call(string method, object parameters, string projectName)

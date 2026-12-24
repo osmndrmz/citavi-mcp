@@ -26,6 +26,11 @@ namespace CitaviMcp.Index
         private static readonly ConcurrentDictionary<string, BuildJob> ActiveBuilds =
             new ConcurrentDictionary<string, BuildJob>(StringComparer.OrdinalIgnoreCase);
 
+        private static readonly Dictionary<string, SemanticIndex> SemanticIndexes =
+            new Dictionary<string, SemanticIndex>(StringComparer.OrdinalIgnoreCase);
+
+        private const int MaxPinpoints = 10;
+
         private static IndexSettings _settings;
         private static HttpListener _listener;
         private static readonly ManualResetEventSlim ShutdownSignal = new ManualResetEventSlim(false);
@@ -36,6 +41,7 @@ namespace CitaviMcp.Index
             public Task Completion;
             public readonly object Sync = new object();
             public IndexBuildSummary Summary;
+            public volatile bool Semantic;
         }
 
         private static int Main(string[] args)
@@ -200,6 +206,8 @@ namespace CitaviMcp.Index
         {
             var project = RequireProject(req);
             var force = GetBool(req, "force", false);
+            var semantic = GetBool(req, "semantic", false);
+            if (semantic) RequireEmbeddingClient();
             var waitSeconds = Math.Max(0, Math.Min(300, GetInt(req, "waitSeconds", 10)));
             var options = new IndexBuildOptions
             {
@@ -211,6 +219,7 @@ namespace CitaviMcp.Index
             if (ActiveBuilds.TryGetValue(project, out var existingJob) &&
                 existingJob.Completion != null && !existingJob.Completion.IsCompleted)
             {
+                if (semantic) existingJob.Semantic = true;
                 if (waitSeconds > 0) existingJob.Completion.Wait(TimeSpan.FromSeconds(waitSeconds));
                 lock (existingJob.Sync)
                 {
@@ -220,6 +229,7 @@ namespace CitaviMcp.Index
 
             var job = new BuildJob
             {
+                Semantic = semantic,
                 Summary = new IndexBuildSummary { ProjectName = project, State = "running" },
             };
             ActiveBuilds[project] = job;
@@ -246,6 +256,7 @@ namespace CitaviMcp.Index
 
                     IndexCache[project] = new Bm25Index(result.Index);
                     lock (job.Sync) { job.Summary = result.Summary; }
+                    GetSemantic(project, job.Semantic)?.Start();
                 }
                 catch (OperationCanceledException)
                 {
@@ -321,6 +332,7 @@ namespace CitaviMcp.Index
                 ["errorReferences"] = data.References.Count(r => string.Equals(r.Status, "error", StringComparison.OrdinalIgnoreCase)),
                 ["sidecarReferences"] = data.References.Count(r => string.Equals(r.TextSource, TextSource.Sidecar, StringComparison.OrdinalIgnoreCase)),
                 ["totalChunks"] = data.Chunks.Count,
+                ["semantic"] = GetSemantic(project)?.StatusJson(),
                 ["build"] = buildJson,
             };
 
@@ -361,8 +373,13 @@ namespace CitaviMcp.Index
             if (!string.IsNullOrWhiteSpace(singleQuery) && !queries.Contains(singleQuery))
                 queries.Insert(0, singleQuery);
 
+            var mode = (GetStr(req, "mode") ?? "auto").ToLowerInvariant();
+            if (mode != "auto" && mode != "lexical" && mode != "semantic")
+                throw new HttpError(400, "bad_request", "mode must be auto, lexical or semantic.");
+
             var sr = new SearchRequest
             {
+                UseLexical = mode != "semantic",
                 Queries = queries,
                 ReferenceIds = GetStrList(req, "referenceIds"),
                 Category = GetStr(req, "category"),
@@ -376,12 +393,41 @@ namespace CitaviMcp.Index
                 MaxHitChars = Math.Max(100, GetInt(req, "maxHitChars", 1000)),
             };
 
-            var res = index.Search(sr);
+            float[] similarities = null;
+            List<float[]> queryVectors = null;
+            Dictionary<string, object> semanticJson = null;
+            var semantic = mode == "lexical" ? null : GetSemantic(project);
+            if (semantic != null)
+            {
+                semanticJson = semantic.StatusJson();
+                if (semantic.HasVectors && queries.Count > 0)
+                {
+                    try
+                    {
+                        similarities = semantic.Similarities(index, queries, out queryVectors);
+                    }
+                    catch (Exception ex)
+                    {
+                        if (mode == "semantic") throw new HttpError(503, "semantic_unavailable", ex.Message);
+                        semanticJson["error"] = ex.Message;
+                    }
+                }
+                semanticJson["used"] = similarities != null;
+            }
+            if (mode == "semantic") RequireEmbeddingClient();
+            if (mode == "semantic" && similarities == null)
+                throw new HttpError(409, "semantic_not_built", "No passage is embedded yet. Run citavi_index_build with semantic=true first.");
+
+            var res = index.Search(sr, similarities);
+            var pinpoints = GetBool(req, "pinpoint", false)
+                ? Pinpoint(index, res.Hits, queries, similarities != null ? semantic : null, queryVectors)
+                : new string[res.Hits.Count];
             return new Dictionary<string, object>
             {
                 ["ok"] = true,
                 ["project"] = project,
                 ["totalCandidates"] = res.TotalCandidates,
+                ["semantic"] = semanticJson,
                 ["coverage"] = new Dictionary<string, object>
                 {
                     ["referencesInScope"] = res.Coverage.ReferencesInScope,
@@ -392,7 +438,7 @@ namespace CitaviMcp.Index
                     ["referencesWithWarnings"] = res.Coverage.ReferencesWithWarnings,
                     ["unsearchableReferenceIds"] = res.Coverage.UnsearchableReferenceIds,
                 },
-                ["hits"] = res.Hits.Select(h => new Dictionary<string, object>
+                ["hits"] = res.Hits.Select((h, i) => new Dictionary<string, object>
                 {
                     ["chunkId"] = h.ChunkId,
                     ["referenceId"] = h.ReferenceId,
@@ -405,6 +451,8 @@ namespace CitaviMcp.Index
                     ["sourceType"] = h.SourceType,
                     ["score"] = h.Score,
                     ["matchedBy"] = h.MatchedBy,
+                    ["similarity"] = h.Similarity,
+                    ["pinpoint"] = pinpoints[i],
                     ["text"] = h.Text,
                     ["truncated"] = h.Truncated,
                     ["secondaryClaim"] = h.SecondaryClaim,
@@ -412,6 +460,28 @@ namespace CitaviMcp.Index
                     ["contextAfter"] = h.ContextAfter.Select(ToNeighbourJson).ToList(),
                 }).ToList(),
             };
+        }
+
+        /// <summary>The sentence of each leading hit that answers the query, verbatim, for a citation to the exact place.</summary>
+        private static string[] Pinpoint(
+            Bm25Index index, List<SearchHit> hits, List<string> queries, SemanticIndex semantic, List<float[]> queryVectors)
+        {
+            var result = new string[hits.Count];
+            var pieces = hits.Take(MaxPinpoints)
+                .Select(h => PassageSplitter.Split(index.Data.Chunks[index.Data.ChunkIndexById[h.ChunkId]].Text)).ToList();
+
+            int[] best = null;
+            if (semantic != null)
+            {
+                try { best = semantic.BestPieces(pieces, queryVectors); }
+                catch (EmbeddingServiceException) { /* choose by words instead */ }
+            }
+            for (var i = 0; i < pieces.Count; i++)
+            {
+                var choice = best != null ? best[i] : PassageSplitter.BestByWords(pieces[i], queries);
+                if (choice >= 0 && choice < pieces[i].Count) result[i] = pieces[i][choice];
+            }
+            return result;
         }
 
         private static object HandlePassage(Dictionary<string, object> req)
@@ -463,6 +533,11 @@ namespace CitaviMcp.Index
                 try { job.Cts.Cancel(); } catch { /* ignore */ }
                 try { job.Completion?.Wait(TimeSpan.FromSeconds(3)); } catch { /* ignore */ }
             }
+            lock (SemanticIndexes)
+            {
+                if (SemanticIndexes.TryGetValue(project, out var semantic)) semantic.Stop();
+                SemanticIndexes.Remove(project);
+            }
             IndexCache.TryRemove(project, out _);
             IndexStore.Clear(project);
             return new Dictionary<string, object>
@@ -483,6 +558,10 @@ namespace CitaviMcp.Index
                 cancelling = true;
                 try { job.Cts.Cancel(); } catch { /* ignore */ }
             }
+            lock (SemanticIndexes)
+            {
+                if (SemanticIndexes.TryGetValue(project, out var semantic)) semantic.Stop(0);
+            }
             return new Dictionary<string, object>
             {
                 ["ok"] = true,
@@ -498,7 +577,42 @@ namespace CitaviMcp.Index
             if (loaded == null) return null;
             var index = new Bm25Index(loaded);
             IndexCache[project] = index;
+            GetSemantic(project)?.Start(); // continue embedding that was interrupted when the process ended
             return index;
+        }
+
+        private static bool EmbeddingsOff => string.Equals(_settings.Embeddings, "off", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>Reports a missing or contradictory embedding configuration before a long build starts.</summary>
+        private static void RequireEmbeddingClient()
+        {
+            if (EmbeddingsOff)
+                throw new HttpError(409, "embeddings_off", "Semantic search is switched off in config.json (\"embeddings\": \"off\").");
+            try { new EmbeddingClient(_settings); }
+            catch (InvalidOperationException ex) { throw new HttpError(409, "embeddings_config", ex.Message); }
+        }
+
+        /// <summary>
+        /// Semantic index of a project, or null when it is not in use. A build with semantic=true switches it on for one
+        /// project and one service: after a change of service or model nothing is embedded (or sent) until it is asked for again.
+        /// </summary>
+        private static SemanticIndex GetSemantic(string project, bool enable = false)
+        {
+            if (EmbeddingsOff) return null;
+            lock (SemanticIndexes)
+            {
+                if (SemanticIndexes.TryGetValue(project, out var existing)) return existing;
+
+                EmbeddingClient client;
+                try { client = new EmbeddingClient(_settings); }
+                catch (InvalidOperationException) { return null; } // reported by RequireEmbeddingClient
+                if (!enable && !VectorIndex.Exists(project, client.VectorSpace)) return null;
+
+                var created = new SemanticIndex(
+                    project, client, () => IndexCache.TryGetValue(project, out var current) ? current : null);
+                SemanticIndexes[project] = created;
+                return created;
+            }
         }
 
         private static Dictionary<string, object> ToBuildJson(IndexBuildSummary s) => new Dictionary<string, object>

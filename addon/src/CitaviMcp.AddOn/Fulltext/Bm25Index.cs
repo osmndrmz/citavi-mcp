@@ -52,6 +52,14 @@ namespace CitaviMcp.AddOn.Fulltext
         private const double NGramWeight = 1.0;
         private const double KnowledgeItemBoost = 1.15;
 
+        // Fusion of the lexical and the semantic ranking. BM25 scores and cosine similarities are not on a common
+        // scale, so only ranks count. The better rank decides and agreement is a small bonus: with a plain sum
+        // (reciprocal rank fusion), passages that are mediocre in both lists would push down the best passage in
+        // another language, which by nature appears in the semantic list only.
+        private const double FusionAgreementBonus = 0.1;
+        private const int FusionRankConstant = 10;
+        private const int FusionDepth = 200;
+
         private static readonly Lazy<HashSet<string>> DefaultSections = new Lazy<HashSet<string>>(() =>
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "main", "knowledge", "abstract" });
 
@@ -60,7 +68,12 @@ namespace CitaviMcp.AddOn.Fulltext
         private readonly int[] _docLengths;
         private readonly double _avgDocLength;
 
+        private readonly Lazy<Guid[]> _vectorKeys;
+
         public LoadedIndex Data { get; }
+
+        /// <summary>Vector key per chunk (<see cref="Guid.Empty"/> = passage is not embedded).</summary>
+        public Guid[] VectorKeys => _vectorKeys.Value;
 
         public Bm25Index(LoadedIndex data)
         {
@@ -99,9 +112,25 @@ namespace CitaviMcp.AddOn.Fulltext
             }
 
             _avgDocLength = n > 0 ? Math.Max(1.0, (double)totalLen / n) : 1.0;
+            _vectorKeys = new Lazy<Guid[]>(ComputeVectorKeys);
         }
 
-        public SearchResponse Search(SearchRequest request)
+        private Guid[] ComputeVectorKeys()
+        {
+            var keys = new Guid[Data.Chunks.Count];
+            for (var i = 0; i < keys.Length; i++)
+            {
+                var text = VectorIndex.TextForEmbedding(Data.Chunks[i].Text);
+                if (text != null) keys[i] = VectorIndex.KeyOf(text);
+            }
+            return keys;
+        }
+
+        /// <param name="request">Query and filters.</param>
+        /// <param name="similarities">
+        /// Semantic similarity per chunk (NaN = not embedded), or null for a purely lexical search.
+        /// </param>
+        public SearchResponse Search(SearchRequest request, float[] similarities = null)
         {
             request = request ?? new SearchRequest();
             var limit = request.Limit > 0 ? request.Limit : 10;
@@ -129,45 +158,41 @@ namespace CitaviMcp.AddOn.Fulltext
                 ? new HashSet<string>(request.Sections, StringComparer.OrdinalIgnoreCase)
                 : DefaultSections.Value;
 
-            var maxScores = new Dictionary<int, double>();
-            for (var q = 0; q < queries.Count; q++)
+            bool IsAllowed(IndexedChunk chunk)
             {
-                var queryScores = ScoreSingleQuery(queries[q]);
-                foreach (var kv in queryScores)
-                {
-                    if (!maxScores.TryGetValue(kv.Key, out var existing) || kv.Value > existing)
-                        maxScores[kv.Key] = kv.Value;
-                }
-            }
-
-            var candidates = new List<KeyValuePair<int, double>>();
-            foreach (var kv in maxScores)
-            {
-                var chunk = Data.Chunks[kv.Key];
-                if (!allowedRefIds.Contains(chunk.ReferenceId)) continue;
+                if (!allowedRefIds.Contains(chunk.ReferenceId)) return false;
                 if (!string.IsNullOrWhiteSpace(request.Language) &&
-                    !string.Equals(chunk.Language, request.Language, StringComparison.OrdinalIgnoreCase)) continue;
-                if (sourceTypes != null && !sourceTypes.Contains(chunk.SourceType ?? "")) continue;
+                    !string.Equals(chunk.Language, request.Language, StringComparison.OrdinalIgnoreCase)) return false;
+                if (sourceTypes != null && !sourceTypes.Contains(chunk.SourceType ?? "")) return false;
 
                 // Knowledge items are always allowed when "knowledge" is in sections (default) or "main" matches their section.
-                var sectionAllowed = sections.Contains(chunk.Section ?? "unknown") ||
-                                     (string.Equals(chunk.SourceType, "knowledge", StringComparison.OrdinalIgnoreCase) &&
-                                      sections.Contains("knowledge"));
-                if (!sectionAllowed) continue;
-
-                var score = kv.Value;
-                if (string.Equals(chunk.SourceType, "knowledge", StringComparison.OrdinalIgnoreCase))
-                    score *= KnowledgeItemBoost;
-
-                candidates.Add(new KeyValuePair<int, double>(kv.Key, score));
+                return sections.Contains(chunk.Section ?? "unknown") ||
+                       (string.Equals(chunk.SourceType, "knowledge", StringComparison.OrdinalIgnoreCase) &&
+                        sections.Contains("knowledge"));
             }
 
-            candidates.Sort((a, b) =>
+            var lexical = request.UseLexical || similarities == null
+                ? RankLexical(queries, IsAllowed)
+                : new List<KeyValuePair<int, double>>();
+            var semantic = similarities != null
+                ? RankSemantic(similarities, IsAllowed)
+                : new List<KeyValuePair<int, double>>();
+
+            var lexicalDocs = new HashSet<int>();
+            var semanticDocs = new HashSet<int>();
+            List<KeyValuePair<int, double>> candidates;
+            if (similarities == null)
             {
-                var cmp = b.Value.CompareTo(a.Value);
-                if (cmp != 0) return cmp;
-                return string.CompareOrdinal(Data.Chunks[a.Key].ChunkId, Data.Chunks[b.Key].ChunkId);
-            });
+                candidates = lexical;
+            }
+            else
+            {
+                var fused = new Dictionary<int, double>();
+                AddRankScores(fused, lexicalDocs, lexical);
+                AddRankScores(fused, semanticDocs, semantic);
+                candidates = new List<KeyValuePair<int, double>>(fused);
+                SortByScore(candidates);
+            }
 
             var hits = new List<SearchHit>();
             var perRefCount = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -202,7 +227,11 @@ namespace CitaviMcp.AddOn.Fulltext
                     TextSource = chunk.TextSource,
                     SourceType = chunk.SourceType,
                     Score = Math.Round(score, 4),
-                    MatchedBy = "lexical",
+                    MatchedBy = !semanticDocs.Contains(docIdx) ? "lexical"
+                        : lexicalDocs.Contains(docIdx) ? "lexical+semantic" : "semantic",
+                    Similarity = similarities == null || float.IsNaN(similarities[docIdx])
+                        ? (double?)null
+                        : Math.Round(similarities[docIdx], 4),
                     Text = clipped,
                     Truncated = truncated,
                     SecondaryClaim = chunk.SecondaryClaim,
@@ -243,6 +272,68 @@ namespace CitaviMcp.AddOn.Fulltext
                 Before = before,
                 After = after,
             };
+        }
+
+        private List<KeyValuePair<int, double>> RankLexical(List<string> queries, Func<IndexedChunk, bool> isAllowed)
+        {
+            var maxScores = new Dictionary<int, double>();
+            for (var q = 0; q < queries.Count; q++)
+            {
+                foreach (var kv in ScoreSingleQuery(queries[q]))
+                {
+                    if (!maxScores.TryGetValue(kv.Key, out var existing) || kv.Value > existing)
+                        maxScores[kv.Key] = kv.Value;
+                }
+            }
+
+            var ranked = new List<KeyValuePair<int, double>>();
+            foreach (var kv in maxScores)
+            {
+                var chunk = Data.Chunks[kv.Key];
+                if (!isAllowed(chunk)) continue;
+
+                var score = kv.Value;
+                if (string.Equals(chunk.SourceType, "knowledge", StringComparison.OrdinalIgnoreCase))
+                    score *= KnowledgeItemBoost;
+                ranked.Add(new KeyValuePair<int, double>(kv.Key, score));
+            }
+            SortByScore(ranked);
+            return ranked;
+        }
+
+        private List<KeyValuePair<int, double>> RankSemantic(float[] similarities, Func<IndexedChunk, bool> isAllowed)
+        {
+            var ranked = new List<KeyValuePair<int, double>>();
+            for (var i = 0; i < similarities.Length; i++)
+            {
+                if (!float.IsNaN(similarities[i]) && isAllowed(Data.Chunks[i]))
+                    ranked.Add(new KeyValuePair<int, double>(i, similarities[i]));
+            }
+            SortByScore(ranked);
+            return ranked;
+        }
+
+        /// <summary>Merges one ranking into the fused scores (first place in both rankings gives 1).</summary>
+        private static void AddRankScores(Dictionary<int, double> fused, HashSet<int> docs, List<KeyValuePair<int, double>> ranked)
+        {
+            for (var rank = 0; rank < ranked.Count && rank < FusionDepth; rank++)
+            {
+                var doc = ranked[rank].Key;
+                docs.Add(doc);
+                var score = (double)FusionRankConstant / (FusionRankConstant + rank) / (1 + FusionAgreementBonus);
+                fused[doc] = fused.TryGetValue(doc, out var other)
+                    ? Math.Max(score, other) + FusionAgreementBonus * Math.Min(score, other)
+                    : score;
+            }
+        }
+
+        private void SortByScore(List<KeyValuePair<int, double>> ranked)
+        {
+            ranked.Sort((a, b) =>
+            {
+                var cmp = b.Value.CompareTo(a.Value);
+                return cmp != 0 ? cmp : string.CompareOrdinal(Data.Chunks[a.Key].ChunkId, Data.Chunks[b.Key].ChunkId);
+            });
         }
 
         private Dictionary<int, double> ScoreSingleQuery(string query)

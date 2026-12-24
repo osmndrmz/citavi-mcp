@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using CitaviMcp.AddOn.Fulltext;
 
 namespace CitaviMcp.AddOn
 {
@@ -83,12 +84,68 @@ namespace CitaviMcp.AddOn
                     }
                     // "page": search moved on to the next page; continue.
                 }
+
+                // PDFTron's search misses Arabic passages that its text extraction reads correctly. Reading a whole
+                // book word by word is slow, so other scripts get this second attempt only on a given page.
+                if (hits.Count == 0 && (page > 0 || Normalizer.DetectLanguage(text) == "ar"))
+                    FindByWords(doc, text, start, end, maxHits, hits);
             }
             finally
             {
                 try { Cv.Call(doc, "Close"); } catch { /* ignore */ }
             }
             return hits;
+        }
+
+        private static void FindByWords(object doc, string text, int fromPage, int toPage, int maxHits, List<PdfHit> hits)
+        {
+            for (var page = fromPage; page <= toPage && hits.Count < maxHits; page++)
+            {
+                foreach (var found in PassageLocator.Locate(ReadWords(doc, page), text))
+                {
+                    if (hits.Count >= maxHits) break;
+                    var matched = string.Join(" ", found.Select(w => w.Text));
+                    hits.Add(new PdfHit
+                    {
+                        Page = page,
+                        Text = matched,
+                        Context = Truncate(matched, 200),
+                        Rects = PassageLocator.LineRectangles(found),
+                    });
+                }
+            }
+        }
+
+        private static List<PageWord> ReadWords(object doc, int pageNumber)
+        {
+            var words = new List<PageWord>();
+            var extractor = Activator.CreateInstance(Cv.RequireType("pdftron.PDF.TextExtractor"));
+            try
+            {
+                Cv.Call(extractor, "Begin", Cv.Call(doc, "GetPage", pageNumber));
+                var lineNumber = 0;
+                for (var line = Cv.Call(extractor, "GetFirstLine"); (bool)Cv.Call(line, "IsValid"); line = Cv.Call(line, "GetNextLine"))
+                {
+                    for (var word = Cv.Call(line, "GetFirstWord"); (bool)Cv.Call(word, "IsValid"); word = Cv.Call(word, "GetNextWord"))
+                    {
+                        var quad = (double[])Cv.Call(word, "GetQuad"); // four corners: x, y, x, y, ...
+                        var xs = quad.Where((_, i) => i % 2 == 0).ToList();
+                        var ys = quad.Where((_, i) => i % 2 == 1).ToList();
+                        words.Add(new PageWord
+                        {
+                            Text = (string)Cv.Call(word, "GetString"),
+                            Line = lineNumber,
+                            X1 = xs.Min(), Y1 = ys.Min(), X2 = xs.Max(), Y2 = ys.Max(),
+                        });
+                    }
+                    lineNumber++;
+                }
+            }
+            finally
+            {
+                (extractor as IDisposable)?.Dispose();
+            }
+            return words;
         }
 
         /// <summary>Creates the Citavi highlight for a hit and links it to the knowledge item. Must run on the UI thread.</summary>

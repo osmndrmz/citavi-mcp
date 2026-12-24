@@ -127,9 +127,17 @@ Accuracy safeguards:
 
 Coordinates do not help the model; they let Citavi mark the passage in the PDF. They are therefore **optional and later**. The sidecar specification reserves a companion file (`<stem>.coords.xml`, hOCR or ALTO) so the plain-text format never has to change. Phases 1–2 do not implement it.
 
-### 7. Optional vector layer (Phase 3, gated)
+### 7. Optional vector layer (Phase 3)
 
 Only if the Phase 2 measurements show lexical search is insufficient, mostly for cross-language queries. A multilingual embedding model covering English, Turkish and Arabic would run in `citavi-index.exe` (ONNX Runtime plus an int8 model, shipped as files; no runtime installation) and be fused with BM25 by reciprocal rank fusion. A static-embedding model (model2vec style, pure C#) is a lighter alternative; its Arabic quality is **unverified** and must be tested before it is considered. Remote embedding endpoints are never the default: licensed PDFs must not leave the machine without explicit opt-in. Configuration: `embeddings: off | local | endpoint`.
+
+**Implemented (2026-12-24)**, with these deviations from the outline above:
+
+- `citavi-index.exe` ships no model and no ONNX Runtime. It calls an OpenAI-compatible `/embeddings` API: a local service (`embeddings: local`, loopback addresses only, default Ollama) or a remote one (`embeddings: endpoint`, https only). One client covers both, and the installation stays free of native DLLs.
+- Semantic search is switched on per project and per service (`citavi_index_build semantic=true`). Vectors are stored with the identity of the model and remote address, and nothing is embedded for a different one until the user asks again.
+- Vectors are int8, keyed by a hash of the passage text, in the append-only file `vectors.bin` next to `chunks.bin`. Search is a full scan.
+- Rankings are fused by rank, but the better rank decides and agreement adds only a small bonus. Plain reciprocal rank fusion would favour passages in the query's language, because a passage in another language appears in the semantic list only.
+- The Phase 2 gate was skipped at the owner's request: retrieval quality and embedding speed have **not been measured** with a real model yet, and the default model is a placeholder until they are.
 
 ## Packaging, naming and size rules
 
