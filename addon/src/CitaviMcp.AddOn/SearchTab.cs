@@ -62,23 +62,32 @@ namespace CitaviMcp.AddOn
             var tabs = Cv.Get(tabControl, "Tabs");
             if ((bool)Cv.Call(tabs, "Exists", TabKey)) return;
 
-            var page = (Control)Activator.CreateInstance(Cv.RequireType(TabPageType));
-            object tab = null;
+            var before = Cv.Items(tabs).ToList();
+            var selected = tabControl.GetType().GetProperty("SelectedTab")
+                           ?? throw new InvalidOperationException("The tab control has no SelectedTab property.");
+            var selectedBefore = selected.GetValue(tabControl, null);
             try
             {
-                tabControl.Controls.Add(page);
-                tab = Cv.Call(tabs, "Add", TabKey, Title());
-                tab.GetType().GetProperty("TabPage").SetValue(tab, page, null);
+                // The key has to be there from the start. Adding the page to tabControl.Controls first would create and
+                // select a tab without a key, which Citavi cannot parse.
+                var tab = Cv.Call(tabs, "Add", TabKey, Title());
+                var pageProperty = tab.GetType().GetProperty("TabPage");
+                var page = pageProperty.GetValue(tab, null) as Control;
+                if (page == null)
+                {
+                    page = (Control)Activator.CreateInstance(Cv.RequireType(TabPageType));
+                    pageProperty.SetValue(tab, page, null);
+                }
 
                 var changed = tabControl.GetType().GetEvent("SelectedTabChanged")
                               ?? throw new InvalidOperationException("The tab control has no SelectedTabChanged event.");
                 var content = new Content(searchForm, mainForm, tabControl, page);
                 changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, nameof(Content.OnSelectedTabChanged)));
+                if (!ReferenceEquals(selected.GetValue(tabControl, null), selectedBefore)) selected.SetValue(tabControl, selectedBefore, null);
             }
             catch
             {
-                if (tab != null) Cv.Call(tabs, "Remove", tab);
-                page.Dispose();
+                Undo(tabControl, tabs, before, selected, selectedBefore);
                 throw;
             }
 
@@ -87,6 +96,18 @@ namespace CitaviMcp.AddOn
                 try { ForgetTab(); }
                 catch (Exception ex) { BridgeLog.Write("Fulltext tab: last search tab not reset: " + ex.GetBaseException().Message); }
             };
+        }
+
+        /// <summary>Takes a half-added tab out again: left selected, it would make Citavi's window fail when it closes.</summary>
+        private static void Undo(Control tabControl, object tabs, System.Collections.Generic.IList<object> before, PropertyInfo selected, object selectedBefore)
+        {
+            try { selected.SetValue(tabControl, selectedBefore, null); }
+            catch (Exception ex) { BridgeLog.Write("Fulltext tab: earlier tab not selected again: " + ex.GetBaseException().Message); }
+            foreach (var added in Cv.Items(tabs).ToList().Where(t => !before.Any(b => ReferenceEquals(b, t))))
+            {
+                try { Cv.Call(tabs, "Remove", added); }
+                catch (Exception ex) { BridgeLog.Write("Fulltext tab: leftover tab not removed: " + ex.GetBaseException().Message); }
+            }
         }
 
         /// <summary>Shows our search screen while the tab is selected.</summary>
