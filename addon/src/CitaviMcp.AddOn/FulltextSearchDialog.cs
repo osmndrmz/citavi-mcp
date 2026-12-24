@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
+using static CitaviMcp.AddOn.UiText;
 
 namespace CitaviMcp.AddOn
 {
@@ -115,44 +116,49 @@ namespace CitaviMcp.AddOn
             }
 
             // 1. Top search row
-            var topPanel = new Panel
+            var topPanel = new TableLayoutPanel
             {
                 Dock = DockStyle.Top,
-                Height = 82,
-                Padding = new Padding(10, 8, 10, 6),
+                Height = 42,
+                Padding = new Padding(10, 6, 10, 2),
+                ColumnCount = 4,
+                RowCount = 1,
             };
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            topPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             var lblQuery = new Label
             {
-                Text = "Query:",
+                Text = T("Query:", "Aranan:"),
                 AutoSize = true,
-                Location = new Point(10, 14),
+                Anchor = AnchorStyles.Left,
             };
 
             _txtQuery = new TextBox
             {
-                Location = new Point(62, 10),
-                Width = 620,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right,
             };
 
             _btnSearch = new Button
             {
-                Text = "Search",
+                Text = T("Search", "Ara"),
                 Width = 92,
-                Height = 25,
-                Location = new Point(692, 9),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Height = 26,
+                Anchor = AnchorStyles.Right,
+                UseVisualStyleBackColor = true,
             };
             _btnSearch.Click += (s, e) => RunSearchAsync();
 
             _btnIndexStatus = new Button
             {
-                Text = "Index Status...",
-                Width = 108,
-                Height = 25,
-                Location = new Point(790, 9),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Text = T("Index Status...", "Dizin durumu..."),
+                Width = 116,
+                Height = 26,
+                Anchor = AnchorStyles.Right,
+                UseVisualStyleBackColor = true,
             };
             _btnIndexStatus.Click += (s, e) =>
             {
@@ -169,17 +175,17 @@ namespace CitaviMcp.AddOn
             // Filter row
             var filterFlow = new FlowLayoutPanel
             {
-                Location = new Point(10, 42),
-                Width = 888,
-                Height = 30,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                Padding = new Padding(10, 0, 10, 6),
                 FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false,
+                WrapContents = true,
             };
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "Source:",
+                Text = T("Source:", "Kaynak türü:"),
                 AutoSize = true,
                 Margin = new Padding(0, 5, 4, 0),
             });
@@ -190,13 +196,13 @@ namespace CitaviMcp.AddOn
                 Width = 128,
                 Margin = new Padding(0, 1, 12, 0),
             };
-            _cmbSourceType.Items.AddRange(new object[] { "All", "PDF / Sidecar", "Knowledge items", "Abstracts & Notes" });
+            _cmbSourceType.Items.AddRange(new object[] { T("All", "Tümü"), T("PDF / Sidecar", "PDF"), T("Knowledge items", "Bilgi fişleri"), T("Abstracts & Notes", "Özet ve notlar") });
             _cmbSourceType.SelectedIndex = 0;
             filterFlow.Controls.Add(_cmbSourceType);
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "Language:",
+                Text = T("Language:", "Dil:"),
                 AutoSize = true,
                 Margin = new Padding(0, 5, 4, 0),
             });
@@ -207,13 +213,13 @@ namespace CitaviMcp.AddOn
                 Width = 95,
                 Margin = new Padding(0, 1, 12, 0),
             };
-            _cmbLanguage.Items.AddRange(new object[] { "All", "tr", "en", "ar", "de" });
+            _cmbLanguage.Items.AddRange(new object[] { T("All", "Tümü"), "tr", "en", "ar", "de" });
             _cmbLanguage.SelectedIndex = 0;
             filterFlow.Controls.Add(_cmbLanguage);
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "Match:",
+                Text = T("Match:", "Eşleşme:"),
                 AutoSize = true,
                 Margin = new Padding(0, 5, 4, 0),
             });
@@ -225,13 +231,14 @@ namespace CitaviMcp.AddOn
                 Margin = new Padding(0, 1, 12, 0),
             };
             // Order must match SearchModes.
-            _cmbMode.Items.AddRange(new object[] { "Words + meaning", "Words only", "Meaning only" });
+            _cmbMode.Items.AddRange(new object[] { T("Words + meaning", "Kelime + anlam"), T("Words only", "Yalnız kelime"), T("Meaning only", "Yalnız anlam") });
             _cmbMode.SelectedIndex = 0;
             filterFlow.Controls.Add(_cmbMode);
 
             _chkIncludeRefs = new CheckBox
             {
-                Text = "Include refs & appendix",
+                Text = T("Include refs & appendix", "Kaynakça ve ekler dahil"),
+                UseMnemonic = false,
                 AutoSize = true,
                 Checked = false,
                 Margin = new Padding(0, 4, 12, 0),
@@ -240,7 +247,7 @@ namespace CitaviMcp.AddOn
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "Per ref:",
+                Text = T("Per ref:", "Eser başına:"),
                 AutoSize = true,
                 Margin = new Padding(0, 5, 4, 0),
             });
@@ -257,7 +264,7 @@ namespace CitaviMcp.AddOn
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "Limit:",
+                Text = T("Limit:", "En çok:"),
                 AutoSize = true,
                 Margin = new Padding(0, 5, 4, 0),
             });
@@ -274,17 +281,16 @@ namespace CitaviMcp.AddOn
 
             filterFlow.Controls.Add(new Label
             {
-                Text = "(';' separates queries)",
+                Text = T("(';' separates queries)", "(birden çok arama için ';')"),
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Margin = new Padding(8, 5, 0, 0),
             });
 
-            topPanel.Controls.Add(lblQuery);
-            topPanel.Controls.Add(_txtQuery);
-            topPanel.Controls.Add(_btnSearch);
-            topPanel.Controls.Add(_btnIndexStatus);
-            topPanel.Controls.Add(filterFlow);
+            topPanel.Controls.Add(lblQuery, 0, 0);
+            topPanel.Controls.Add(_txtQuery, 1, 0);
+            topPanel.Controls.Add(_btnSearch, 2, 0);
+            topPanel.Controls.Add(_btnIndexStatus, 3, 0);
 
             // 2. Bottom panel (actions + coverage bar)
             var bottomPanel = new Panel
@@ -298,7 +304,8 @@ namespace CitaviMcp.AddOn
             {
                 Dock = DockStyle.Top,
                 Height = 20,
-                Text = "Enter a query (e.g. 'illiyet tazmin; causality; السببية') and press Search.",
+                Text = T("Enter a query (e.g. 'illiyet tazmin; causality; السببية') and press Search.",
+                    "Aranacak kelimeleri yazıp Ara'ya basın (ör. 'illiyet tazmin; causality; السببية')."),
                 ForeColor = SystemColors.ControlDarkDark,
                 AutoEllipsis = true,
             };
@@ -311,7 +318,8 @@ namespace CitaviMcp.AddOn
 
             _btnGoToRef = new Button
             {
-                Text = "Open in Citavi",
+                Text = T("Open in Citavi", "Citavi'de aç"),
+                UseVisualStyleBackColor = true,
                 Width = 120,
                 Height = 26,
                 Location = new Point(0, 3),
@@ -321,7 +329,8 @@ namespace CitaviMcp.AddOn
 
             _btnCopyPassage = new Button
             {
-                Text = "Copy with Citation",
+                Text = T("Copy with Citation", "Atıfla kopyala"),
+                UseVisualStyleBackColor = true,
                 Width = 132,
                 Height = 26,
                 Location = new Point(128, 3),
@@ -331,7 +340,8 @@ namespace CitaviMcp.AddOn
 
             _btnCreateKi = new Button
             {
-                Text = "Add as Knowledge Item",
+                Text = T("Add as Knowledge Item", "Bilgi fişi olarak ekle"),
+                UseVisualStyleBackColor = true,
                 Width = 160,
                 Height = 26,
                 Location = new Point(268, 3),
@@ -341,11 +351,10 @@ namespace CitaviMcp.AddOn
 
             _btnClose = new Button
             {
-                Text = "Close",
+                Text = T("Close", "Kapat"),
                 Width = 84,
-                Height = 26,
-                Location = new Point(808, 3),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Dock = DockStyle.Right,
+                UseVisualStyleBackColor = true,
             };
             _btnClose.Click += (s, e) => Close();
 
@@ -377,14 +386,14 @@ namespace CitaviMcp.AddOn
                 HideSelection = false,
                 MultiSelect = false,
             };
-            _lstHits.Columns.Add("Score", 58, HorizontalAlignment.Right);
-            _lstHits.Columns.Add("Reference", 220);
-            _lstHits.Columns.Add("Page", 62, HorizontalAlignment.Center);
-            _lstHits.Columns.Add("Source", 52, HorizontalAlignment.Center);
-            _lstHits.Columns.Add("Section", 92);
-            _lstHits.Columns.Add("Lang", 44, HorizontalAlignment.Center);
-            _lstHits.Columns.Add("2nd", 38, HorizontalAlignment.Center);
-            _lstHits.Columns.Add("Snippet", 310);
+            _lstHits.Columns.Add(T("Score", "Puan"), 58, HorizontalAlignment.Right);
+            _lstHits.Columns.Add(T("Reference", "Eser"), 220);
+            _lstHits.Columns.Add(T("Page", "Sayfa"), 62, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Source", "Kaynak"), 52, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Section", "Bölüm"), 92);
+            _lstHits.Columns.Add(T("Lang", "Dil"), 44, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("2nd", "İkincil"), 38, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Snippet", "Metin"), 310);
 
             _lstHits.SelectedIndexChanged += (s, e) => OnHitSelected();
             _lstHits.DoubleClick += (s, e) => SelectSelectedReference();
@@ -399,7 +408,7 @@ namespace CitaviMcp.AddOn
             {
                 Dock = DockStyle.Top,
                 Height = 22,
-                Text = "Passage Preview",
+                Text = T("Passage Preview", "Bulunan metin"),
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
                 AutoEllipsis = true,
             };
@@ -423,7 +432,8 @@ namespace CitaviMcp.AddOn
 
             Controls.Add(split);
             Controls.Add(bottomPanel);
-            Controls.Add(topPanel);
+            Controls.Add(filterFlow);
+            Controls.Add(topPanel); // docked outermost: added last
 
             AcceptButton = _btnSearch;
             if (_embedded)
@@ -433,6 +443,7 @@ namespace CitaviMcp.AddOn
                 FormBorderStyle = FormBorderStyle.None;
                 MinimumSize = Size.Empty;
                 Dock = DockStyle.Fill;
+                BackColor = SystemColors.Window; // like Citavi's own tabs
                 _btnClose.Visible = false;
             }
             else
@@ -492,6 +503,13 @@ namespace CitaviMcp.AddOn
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
+        protected override bool ProcessKeyPreview(ref Message m)
+        {
+            // Citavi's window previews keys for its grids and fails when none of its own tabs is selected. Only Esc is its.
+            if (_embedded && (Keys)m.WParam.ToInt64() != Keys.Escape) return false;
+            return base.ProcessKeyPreview(ref m);
+        }
+
         /// <summary>Keys that the controls of the embedded screen handle themselves.</summary>
         internal static bool IsOwnKey(Keys keyData)
         {
@@ -523,7 +541,7 @@ namespace CitaviMcp.AddOn
             var rawQuery = (_txtQuery.Text ?? "").Trim();
             if (rawQuery.Length == 0)
             {
-                MessageBox.Show(this, "Enter at least one search term.", "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, T("Enter at least one search term.", "En az bir kelime yazın."), "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _txtQuery.Focus();
                 return;
             }
@@ -560,15 +578,14 @@ namespace CitaviMcp.AddOn
                 ? new[] { "main", "knowledge", "abstract", "front", "references", "appendix" }
                 : null;
 
-            var langText = _cmbLanguage.SelectedItem as string;
-            var language = string.IsNullOrEmpty(langText) || langText == "All" ? null : langText;
+            var language = _cmbLanguage.SelectedIndex <= 0 ? null : _cmbLanguage.SelectedItem as string;
             var perRefLimit = (int)_numPerRef.Value;
             var limit = (int)_numLimit.Value;
 
             var gen = Interlocked.Increment(ref _searchGeneration);
             _currentQueryTerms = ExtractQueryTerms(queries);
 
-            SetBusyState(true, "Searching fulltext index...");
+            SetBusyState(true, T("Searching fulltext index...", "Tam metin dizininde aranıyor..."));
             ClearSelectionAndPreview();
 
             var body = new
@@ -606,7 +623,7 @@ namespace CitaviMcp.AddOn
                         {
                             return;
                         }
-                        SetBusyState(false, "Search failed: " + ex.Message);
+                        SetBusyState(false, T("Search failed: ", "Arama yapılamadı: ") + ex.Message);
                         MessageBox.Show(this, ex.Message, "Citavi MCP - Fulltext Search", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 }
@@ -696,10 +713,10 @@ namespace CitaviMcp.AddOn
             }
             else
             {
-                _lblPassageHeader.Text = "Passage Preview";
+                _lblPassageHeader.Text = T("Passage Preview", "Bulunan metin");
                 _txtPassage.Clear();
                 _txtPassage.RightToLeft = RightToLeft.No;
-                _txtPassage.Text = "No matching passages found.";
+                _txtPassage.Text = T("No matching passages found.", "Eşleşen metin bulunamadı.");
             }
         }
 
@@ -1941,9 +1958,10 @@ namespace CitaviMcp.AddOn
             var stale = (int?)cov["referencesStale"] ?? 0;
             var byMeaning = (bool?)(result["semantic"] as JObject)?["used"] ?? false;
             return string.Format(
-                "{0} hit(s) ({1} candidates, {6})  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
+                T("{0} hit(s) ({1} candidates, {6})  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
+                    "{0} sonuç ({1} aday, {6})  |  Dizindeki eser: {2}/{3}, metni olmayan: {4}, eskimiş: {5}"),
                 shownCount, totalCandidates, indexed, inScope, missing, stale,
-                byMeaning ? "by meaning" : "by words");
+                byMeaning ? T("by meaning", "anlama göre") : T("by words", "kelimeye göre"));
         }
 
         private static string FormatPageShort(string printedPage, int pdfPage, string sourceType)

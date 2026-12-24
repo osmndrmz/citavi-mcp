@@ -1,5 +1,5 @@
 using System;
-using System.Globalization;
+using System.ComponentModel;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -83,6 +83,7 @@ namespace CitaviMcp.AddOn
                               ?? throw new InvalidOperationException("The tab control has no SelectedTabChanged event.");
                 var content = new Content(searchForm, mainForm, tabControl, page);
                 changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, typeof(Content).GetMethod(nameof(Content.OnSelectedTabChanged))));
+                content.TakeShortcuts(Field(searchForm, "toolbarsManager"));
                 if (!ReferenceEquals(selected.GetValue(tabControl, null), selectedBefore)) selected.SetValue(tabControl, selectedBefore, null);
             }
             catch
@@ -119,6 +120,7 @@ namespace CitaviMcp.AddOn
             private readonly Control _page;
             private FulltextSearchDialog _screen;
             private IButtonControl _citaviAcceptButton;
+            private object _disabledToolbars;   // only if single shortcuts cannot be cancelled
 
             public Content(Form searchForm, SwissAcademic.Citavi.Shell.MainForm mainForm, Control tabControl, Control page)
             {
@@ -145,6 +147,41 @@ namespace CitaviMcp.AddOn
                 }
             }
 
+            /// <summary>
+            /// The toolbars manager handles Enter, Ctrl+A, Ctrl+C and others before any control sees them, and its commands
+            /// fail when none of Citavi's own tabs is selected.
+            /// </summary>
+            public void TakeShortcuts(object toolbarsManager)
+            {
+                if (toolbarsManager == null) throw new InvalidOperationException("SearchForm.toolbarsManager not found.");
+                var shortcut = toolbarsManager.GetType().GetEvent("BeforeShortcutKeyProcessed");
+                var args = shortcut?.EventHandlerType.GetMethod("Invoke").GetParameters()[1].ParameterType;
+                if (args != null && typeof(CancelEventArgs).IsAssignableFrom(args))
+                    shortcut.AddEventHandler(toolbarsManager, Delegate.CreateDelegate(shortcut.EventHandlerType, this, typeof(Content).GetMethod(nameof(OnShortcut))));
+                else
+                    _disabledToolbars = toolbarsManager;
+            }
+
+            public void OnShortcut(object sender, CancelEventArgs e)
+            {
+                try
+                {
+                    if (!IsSelected) return;
+                    var shortcut = Cv.Get(Cv.Get(Cv.Get(e, "Tool"), "SharedProps"), "Shortcut");
+                    var closesWindow = shortcut is Shortcut s && (s == Shortcut.CtrlW || s == Shortcut.CtrlShiftW);
+                    if (!closesWindow) e.Cancel = true;
+                }
+                catch (Exception ex)
+                {
+                    BridgeLog.Write("Fulltext tab: shortcut not handled: " + ex.GetBaseException().Message);
+                }
+            }
+
+            private void SetToolbarsEnabled(bool enabled)
+            {
+                _disabledToolbars?.GetType().GetProperty("Enabled")?.SetValue(_disabledToolbars, enabled, null);
+            }
+
             private void Enter()
             {
                 // Built when first shown, so that Citavi's own search opens as fast as before.
@@ -155,6 +192,7 @@ namespace CitaviMcp.AddOn
                     _screen.Show();
                 }
                 _screen.BringToFront();
+                SetToolbarsEnabled(false);
                 if (_searchForm.AcceptButton != null) _citaviAcceptButton = _searchForm.AcceptButton;
                 _searchForm.AcceptButton = null; // Enter searches in our screen, not in Citavi's quick search
                 _searchForm.BeginInvoke((Action)(() =>
@@ -165,6 +203,7 @@ namespace CitaviMcp.AddOn
 
             private void Leave()
             {
+                SetToolbarsEnabled(true);
                 // Citavi may already have set the button of the newly selected tab.
                 if (_searchForm.AcceptButton == null) _searchForm.AcceptButton = _citaviAcceptButton;
                 _citaviAcceptButton = null;
@@ -206,9 +245,6 @@ namespace CitaviMcp.AddOn
             return null;
         }
 
-        private static string Title() =>
-            CultureInfo.InstalledUICulture.TwoLetterISOLanguageName == "tr" || CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "tr"
-                ? "Tam metin / Anlamsal"
-                : "Fulltext / Semantic";
+        private static string Title() => UiText.T("Fulltext / Semantic", "Tam metin / Anlamsal");
     }
 }
