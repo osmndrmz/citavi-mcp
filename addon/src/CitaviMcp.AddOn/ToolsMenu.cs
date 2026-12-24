@@ -551,9 +551,8 @@ namespace CitaviMcp.AddOn
 
         private static void HandleSearchFulltext(Form mainForm)
         {
-            var projectName = RequireProjectName(mainForm);
-            if (projectName == null) return;
-            FulltextSearchDialog.ShowOrActivate(mainForm, projectName);
+            if (RequireProjectName(mainForm) == null) return;
+            SearchTab.Open(mainForm);
         }
 
         private static void HandleIndexStatus(Form mainForm)

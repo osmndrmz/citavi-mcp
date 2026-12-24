@@ -13,7 +13,7 @@ namespace CitaviMcp.AddOn
     ///
     /// Citavi offers no API for this and does not announce the window to add-ons, so new search windows are looked for
     /// while Citavi is idle and the tab is added through reflection. Whatever fails here is logged and leaves Citavi's
-    /// window as it was; the separate window (Tools > Citavi MCP) does not depend on this tab.
+    /// window as it was.
     /// </summary>
     internal static class SearchTab
     {
@@ -42,17 +42,81 @@ namespace CitaviMcp.AddOn
             foreach (var form in Ui.OpenForms())
             {
                 if (form.GetType().FullName != SearchFormType || form.IsDisposed || !form.Visible) continue;
-                if (Seen.TryGetValue(form, out _)) continue;
-                Seen.Add(form, null); // one attempt per window, also when it fails
-                try
+                AttachOnce(form);
+            }
+        }
+
+        /// <summary>Opens Citavi's search window, or brings it to the front, with the fulltext tab selected.</summary>
+        public static void Open(Form mainForm)
+        {
+            try
+            {
+                var shell = Cv.Get(mainForm, "ProjectShell") ?? throw new InvalidOperationException("MainForm.ProjectShell not found.");
+                var searchForm = Cv.Get(shell, "SearchForm") as Form;
+                if (searchForm == null || searchForm.IsDisposed)
                 {
-                    Attach(form);
-                    BridgeLog.Write("Fulltext tab added to Citavi's search window");
+                    // ShowSearchForm(ProjectShellForm owner, SearchFormWorkspace initialWorkspace); the overloads differ in the rest.
+                    var show = shell.GetType().GetMethods().FirstOrDefault(m => m.Name == "ShowSearchForm"
+                                   && m.GetParameters().Length == 2 && m.GetParameters()[1].ParameterType.IsEnum)
+                               ?? throw new InvalidOperationException("ProjectShell.ShowSearchForm not found.");
+                    var quick = Enum.Parse(show.GetParameters()[1].ParameterType, "Quick");
+                    searchForm = show.Invoke(shell, new[] { mainForm, quick }) as Form
+                                 ?? throw new InvalidOperationException("Citavi did not open its search window.");
                 }
-                catch (Exception ex)
+                else
                 {
-                    BridgeLog.Write("Fulltext tab not added to Citavi's search window: " + ex.GetBaseException());
+                    // Not through ShowSearchForm: that would switch to one of Citavi's own tabs first.
+                    if (searchForm.WindowState == FormWindowState.Minimized) searchForm.WindowState = FormWindowState.Normal;
+                    searchForm.Activate();
                 }
+
+                // After what the new window still has to do itself when it is first shown.
+                searchForm.BeginInvoke((Action)(() => Select(mainForm, searchForm)));
+            }
+            catch (Exception ex)
+            {
+                ReportNotOpened(mainForm, ex);
+            }
+        }
+
+        private static void Select(Form mainForm, Form searchForm)
+        {
+            if (searchForm.IsDisposed) return;
+            try
+            {
+                AttachOnce(searchForm);
+                var tabControl = Field(searchForm, "mainTabControl");
+                var tab = Cv.Items(Cv.Get(tabControl, "Tabs")).FirstOrDefault(t => Cv.GetString(t, "Key") == TabKey)
+                          ?? throw new InvalidOperationException("The fulltext tab could not be added.");
+                tabControl.GetType().GetProperty("SelectedTab").SetValue(tabControl, tab, null);
+            }
+            catch (Exception ex)
+            {
+                ReportNotOpened(mainForm, ex);
+            }
+        }
+
+        private static void ReportNotOpened(Form mainForm, Exception ex)
+        {
+            BridgeLog.Write("Fulltext tab not opened: " + ex);
+            MessageBox.Show(mainForm,
+                UiText.T("The fulltext search could not be opened in Citavi's search window: ", "Tam metin araması Citavi'nin arama penceresinde açılamadı: ")
+                + ex.GetBaseException().Message, "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>One attempt per window, also when it fails.</summary>
+        private static void AttachOnce(Form searchForm)
+        {
+            if (Seen.TryGetValue(searchForm, out _)) return;
+            Seen.Add(searchForm, null);
+            try
+            {
+                Attach(searchForm);
+                BridgeLog.Write("Fulltext tab added to Citavi's search window");
+            }
+            catch (Exception ex)
+            {
+                BridgeLog.Write("Fulltext tab not added to Citavi's search window: " + ex.GetBaseException());
             }
         }
 
@@ -219,7 +283,7 @@ namespace CitaviMcp.AddOn
                 // Built when first shown, so that Citavi's own search opens as fast as before.
                 if (_screen == null)
                 {
-                    _screen = FulltextSearchDialog.CreateEmbedded(_mainForm, Projects.NameOf(_mainForm));
+                    _screen = FulltextSearchDialog.Create(_mainForm, Projects.NameOf(_mainForm));
                     _page.Controls.Add(_screen);
                     _screen.Show();
                 }

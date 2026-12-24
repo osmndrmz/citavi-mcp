@@ -7,7 +7,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 
 ### Added
 - Semantic search across languages (ADR 0003, Phase 3): `citavi_index_build semantic=true` embeds passages through a local or remote OpenAI-compatible API; `citavi_search_fulltext` combines words and meaning (`mode`), and reports `similarity`, `matchedBy` and coverage. New settings `embeddings`, `embeddingUrl`, `embeddingModel`, `embeddingApiKey` ([docs/USAGE.md](docs/USAGE.md#semantic-search)).
-- Fulltext / Semantic tab in Citavi's own search window (`SearchTab.cs`), next to quick search, extended search and saved searches. The separate Fulltext Search window stays available. Both now offer words, meaning or both.
+- Fulltext / Semantic tab in Citavi's own search window (`SearchTab.cs`), next to quick search, extended search and saved searches. It replaces the separate Fulltext Search window: the menu entry and the toolbar button open the tab. It offers words, meaning or both.
 - Citations to the exact place: `citavi_search_fulltext` returns `pinpoint`, the verbatim sentence of a hit that answers the query, and PDF search and highlighting now find Arabic passages word by word where PDFTron's own search misses them.
 - Native **Tools > Citavi MCP** submenu inside Citavi project windows (`ToolsMenu.cs`, `ClientIntegrations.cs`) with auto-detection and one-click Add/Update/Remove for installed AI clients (Claude Desktop including Store/MSIX, Claude Code, Antigravity, Gemini CLI, Codex, Cursor, VS Code, Windsurf).
 - Custom embedded PNG/SVG icon assets (`Assets/Icons/`, `MenuIcons.cs`) exposed both in Citavi's **Tools > Citavi MCP** menu and in MCP `serverInfo.icons`.
@@ -19,7 +19,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 - [ADR 0002](docs/adr/0002-native-csharp-mcp-and-stdio-shim.md) documenting the native C# architecture.
 
 ### Changed
-- "Open in Citavi" marks Arabic search words on the PDF page too, and marks the passage itself when it was found by meaning. The passage stays visible in a small search window.
+- "Open in Citavi" marks every occurrence of the search words on the PDF page, now also in Arabic, scrolls to the one that belongs to the result, and marks the passage itself when it was found by meaning. The passage stays visible in a small search window.
 - Errors inside `citavi-index.exe` are written to `citavi-mcp.log` with their stack trace, and an index build no longer changes the lookup tables that running searches use.
 - Fulltext index: body text that merely starts with a word such as "ملحق", and chapter bibliographies in the first half of a source, no longer hide all following pages from the default search. Existing indexes are rebuilt on the next `citavi_index_build`.
 - Fixed `citavi_status` and status dialog to report the true Citavi application version (`citaviVersion`), separate `addonVersion`, and attribution (`Osman Durmaz`), and removed legacy `"bridge"` terminology from UI surfaces.

@@ -167,6 +167,18 @@ namespace CitaviMcp.AddOn.Tests
         }
 
         [Fact]
+        public void PassageLocator_MarksEveryOccurrenceOfATerm()
+        {
+            var words = "İLLİYET nazariyesi: normal bir mal, “illiyetin illiyet- rabıtası bir".Split(' ').Select(t => new PageWord { Text = t }).ToList();
+            Func<string[], int, string> marked = (terms, max) => string.Join("|", PassageLocator.LocateTerms(words, terms, max).Select(w => w.Text));
+
+            Assert.Equal("İLLİYET|“illiyetin|illiyet-", marked(new[] { "illiyet", "bir" }, 200)); // "bir" says nothing next to "illiyet"
+            Assert.Equal("İLLİYET|“illiyetin", marked(new[] { "illiyet" }, 2));
+            Assert.Equal("mal,", marked(new[] { "mal" }, 200)); // not "normal"
+            Assert.Equal("rabıtası", marked(new[] { "bıta" }, 200)); // inside a word only when no word begins with it
+        }
+
+        [Fact]
         public void PassageLocator_ToleratesADifferenceInsideALongPassageButNotAnotherEnding()
         {
             var text = "المباشر ضامن وإن لم يتعمد ولم يتعد والمتسبب لا يضمن إلا أن يتعدى كحافر البئر في الطريق";

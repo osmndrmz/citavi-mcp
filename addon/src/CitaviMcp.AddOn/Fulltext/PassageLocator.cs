@@ -64,15 +64,21 @@ namespace CitaviMcp.AddOn.Fulltext
             var wanted = (terms ?? Enumerable.Empty<string>()).Select(Letters).Where(t => t.Length >= MinTermLetters).Distinct().ToList();
             if (words == null || wanted.Count == 0) return new List<PageWord>();
 
-            var matches = words.Where(w => ContainsAny(Letters(w.Text), wanted)).Take(maxWords).ToList();
-            if (matches.Count > 0) return matches;
+            // Short words such as "bir" or "the" would cover the page when the query also has telling ones.
+            if (wanted.Any(t => t.Length > MinTermLetters)) wanted.RemoveAll(t => t.Length == MinTermLetters && !t.Any(IsArabic));
 
-            var reversed = wanted.Where(t => t.Any(IsArabic)).Select(t => new string(t.Reverse().ToArray())).ToList();
-            return words.Where(w => ContainsAny(Letters(w.Text), reversed)).Take(maxWords).ToList();
+            var letters = words.Select(w => Letters(w.Text)).ToList();
+            // Arabic words carry prefixes, words in Latin letters mostly suffixes: "mal" is not meant to find "normal".
+            var matches = Matching((word, term) => term.Any(IsArabic) ? Contains(word, term) : word.StartsWith(term, StringComparison.Ordinal));
+            if (matches.Count == 0) matches = Matching(Contains);
+            if (matches.Count == 0) matches = Matching((word, term) => term.Any(IsArabic) && Contains(word, new string(term.Reverse().ToArray())));
+            return matches;
+
+            List<PageWord> Matching(Func<string, string, bool> isMatch) =>
+                words.Where((_, i) => wanted.Any(t => isMatch(letters[i], t))).Take(maxWords).ToList();
         }
 
-        private static bool ContainsAny(string word, List<string> terms) =>
-            terms.Any(t => word.IndexOf(t, StringComparison.Ordinal) >= 0);
+        private static bool Contains(string word, string term) => word.IndexOf(term, StringComparison.Ordinal) >= 0;
 
         /// <summary>One rectangle (minX, minY, maxX, maxY) per line.</summary>
         public static List<double[]> LineRectangles(IEnumerable<PageWord> words) =>
