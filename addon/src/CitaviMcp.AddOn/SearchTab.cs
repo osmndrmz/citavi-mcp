@@ -82,7 +82,7 @@ namespace CitaviMcp.AddOn
                 var changed = tabControl.GetType().GetEvent("SelectedTabChanged")
                               ?? throw new InvalidOperationException("The tab control has no SelectedTabChanged event.");
                 var content = new Content(searchForm, mainForm, tabControl, page);
-                changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, nameof(Content.OnSelectedTabChanged)));
+                changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, typeof(Content).GetMethod(nameof(Content.OnSelectedTabChanged))));
                 if (!ReferenceEquals(selected.GetValue(tabControl, null), selectedBefore)) selected.SetValue(tabControl, selectedBefore, null);
             }
             catch
