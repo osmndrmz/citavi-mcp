@@ -392,7 +392,7 @@ namespace CitaviMcp.AddOn
             _lstHits.Columns.Add(T("Source", "Kaynak"), 52, HorizontalAlignment.Center);
             _lstHits.Columns.Add(T("Section", "Bölüm"), 92);
             _lstHits.Columns.Add(T("Lang", "Dil"), 44, HorizontalAlignment.Center);
-            _lstHits.Columns.Add(T("2nd", "İkincil"), 38, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("2nd", "İkincil"), T("2nd", "İkincil").Length > 3 ? 56 : 38, HorizontalAlignment.Center);
             _lstHits.Columns.Add(T("Snippet", "Metin"), 310);
 
             _lstHits.SelectedIndexChanged += (s, e) => OnHitSelected();
@@ -623,11 +623,24 @@ namespace CitaviMcp.AddOn
                         {
                             return;
                         }
-                        SetBusyState(false, T("Search failed: ", "Arama yapılamadı: ") + ex.Message);
-                        MessageBox.Show(this, ex.Message, "Citavi MCP - Fulltext Search", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        var message = Explain(ex.Message);
+                        SetBusyState(false, T("Search failed: ", "Arama yapılamadı: ") + message);
+                        MessageBox.Show(this, message, "Citavi MCP - Fulltext Search", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 }
             });
+        }
+
+        /// <summary>Tells the person what to click where the message of the index process names an MCP tool.</summary>
+        private static string Explain(string message)
+        {
+            if (message.StartsWith("No fulltext index exists", StringComparison.Ordinal))
+                return T("This project has no fulltext index yet. Select references in Citavi and choose Tools > Citavi MCP > Fulltext Index > Index Selected Reference(s).",
+                    "Bu projenin tam metin dizini henüz yok. Citavi'de eserleri seçip Tools > Citavi MCP > Fulltext Index > Index Selected Reference(s) komutunu verin.");
+            if (message.StartsWith("No passage is embedded yet", StringComparison.Ordinal) || message.StartsWith("Semantic search is switched off", StringComparison.Ordinal))
+                return T("Search by meaning is not set up for this project yet. Choose \"Words only\" or \"Words + meaning\".",
+                    "Bu projede anlama göre arama henüz kurulmadı. \"Yalnız kelime\" ya da \"Kelime + anlam\" seçin.");
+            return message;
         }
 
         private void ApplySearchResult(JObject result)

@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -115,6 +116,8 @@ namespace CitaviMcp.AddOn
             private readonly Control _page;
             private FulltextSearchDialog _screen;
             private IButtonControl _citaviAcceptButton;
+            private readonly Control[] _resultButtons;
+            private bool[] _resultButtonsEnabled; // earlier state while they are put away, else null
             private object _disabledToolbars;   // only if single shortcuts cannot be cancelled
 
             public Content(Form searchForm, SwissAcademic.Citavi.Shell.MainForm mainForm, Control tabControl, Control page)
@@ -123,6 +126,10 @@ namespace CitaviMcp.AddOn
                 _mainForm = mainForm;
                 _tabControl = tabControl;
                 _page = page;
+                // "Save search", "Apply search results as selection", "More actions": outside the tabs, for Citavi's results.
+                _resultButtons = new[] { "saveSavedSearchButton", "selectionButton", "contextMenuButton" }
+                    .Select(name => Field(searchForm, name) as Control ?? throw new InvalidOperationException("SearchForm." + name + " not found."))
+                    .ToArray();
             }
 
             private bool IsSelected => Cv.GetString(Cv.Get(_tabControl, "SelectedTab"), "Key") == TabKey;
@@ -177,8 +184,38 @@ namespace CitaviMcp.AddOn
                 _disabledToolbars?.GetType().GetProperty("Enabled")?.SetValue(_disabledToolbars, enabled, null);
             }
 
+            /// <summary>
+            /// Citavi keeps setting Visible of these buttons, also when idle and when a search ends late. An empty region
+            /// hides them without interfering, and disabled they cannot be reached by keyboard either.
+            /// </summary>
+            private void PutResultButtonsAway(bool away)
+            {
+                if (away == (_resultButtonsEnabled != null)) return;
+                if (away)
+                {
+                    _resultButtonsEnabled = _resultButtons.Select(b => b.Enabled).ToArray();
+                    foreach (var button in _resultButtons)
+                    {
+                        var nothing = new Region();
+                        nothing.MakeEmpty();
+                        button.Region = nothing;
+                        button.Enabled = false;
+                    }
+                }
+                else
+                {
+                    for (var i = 0; i < _resultButtons.Length; i++)
+                    {
+                        _resultButtons[i].Region = null;
+                        _resultButtons[i].Enabled = _resultButtonsEnabled[i];
+                    }
+                    _resultButtonsEnabled = null;
+                }
+            }
+
             private void Enter()
             {
+                PutResultButtonsAway(true);
                 // Built when first shown, so that Citavi's own search opens as fast as before.
                 if (_screen == null)
                 {
@@ -198,6 +235,7 @@ namespace CitaviMcp.AddOn
 
             private void Leave()
             {
+                PutResultButtonsAway(false);
                 SetToolbarsEnabled(true);
                 // Citavi may already have set the button of the newly selected tab.
                 if (_searchForm.AcceptButton == null) _searchForm.AcceptButton = _citaviAcceptButton;
