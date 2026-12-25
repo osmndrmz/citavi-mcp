@@ -52,6 +52,9 @@ namespace CitaviMcp.AddOn
         /// <summary>Projects (names as in Citavi's start window) opened automatically when Citavi starts.</summary>
         [JsonProperty("autoOpenProjects", NullValueHandling = NullValueHandling.Ignore)] public string[] AutoOpenProjects { get; set; }
 
+        /// <summary>Language of the add-on's own screens (tr, de, ...). Empty or "auto" = the language of Citavi's interface.</summary>
+        [JsonProperty("language", NullValueHandling = NullValueHandling.Ignore)] public string Language { get; set; }
+
         /// <summary>Default mode for citavi_attach_file when mode is omitted or "auto": auto | link | copy | move. Default: auto.</summary>
         [JsonProperty("defaultAttachMode")] public string DefaultAttachMode { get; set; } = "auto";
 

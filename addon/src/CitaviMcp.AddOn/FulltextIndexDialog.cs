@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Newtonsoft.Json.Linq;
+using static CitaviMcp.AddOn.UiText;
 
 namespace CitaviMcp.AddOn
 {
@@ -33,14 +34,14 @@ namespace CitaviMcp.AddOn
             _projectName = projectName;
             _starting = startAction != null;
 
-            Text = "Citavi MCP — Fulltext Index";
+            Text = "Citavi MCP — " + T("Fulltext Index");
             FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = owner != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
             MinimizeBox = false;
             MaximizeBox = false;
             ShowInTaskbar = false;
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(560, 260);
+            ClientSize = new Size(620, 280);
 
             _iconBox = new PictureBox
             {
@@ -54,22 +55,22 @@ namespace CitaviMcp.AddOn
             {
                 Location = new Point(100, 20),
                 AutoSize = true,
-                MaximumSize = new Size(440, 0),
+                MaximumSize = new Size(500, 0),
                 Font = new Font(Font.FontFamily, Font.Size + 0.5f, FontStyle.Bold),
-                Text = string.IsNullOrWhiteSpace(projectName) ? "Fulltext Index" : $"Project: {projectName}",
+                Text = string.IsNullOrWhiteSpace(projectName) ? T("Fulltext Index") : T("Project: {0}", projectName),
             };
 
             _statusLabel = new Label
             {
                 Location = new Point(100, 48),
-                Size = new Size(440, 120),
-                Text = initialMessage ?? "Checking index status...",
+                Size = new Size(500, 142),
+                Text = initialMessage ?? T("Loading fulltext index status..."),
             };
 
             _progressBar = new ProgressBar
             {
-                Location = new Point(20, 178),
-                Size = new Size(520, 20),
+                Location = new Point(20, 198),
+                Size = new Size(580, 20),
                 Minimum = 0,
                 Maximum = 100,
                 Style = _starting ? ProgressBarStyle.Marquee : ProgressBarStyle.Continuous,
@@ -77,29 +78,31 @@ namespace CitaviMcp.AddOn
 
             _cancelBuildBtn = new Button
             {
-                Text = "Cancel Build",
-                Location = new Point(20, 212),
-                Size = new Size(105, 28),
+                Text = T("Cancel Build"),
+                AutoSize = true,
+                MinimumSize = new Size(105, 28),
+                Margin = new Padding(0, 0, 10, 0),
                 Enabled = false,
             };
             _cancelBuildBtn.Click += (s, e) => TriggerCancel();
 
             _updateBtn = new Button
             {
-                Text = "Update Index",
-                Location = new Point(135, 212),
-                Size = new Size(110, 28),
+                Text = T("Update Index"),
+                AutoSize = true,
+                MinimumSize = new Size(110, 28),
+                Margin = Padding.Empty,
                 Enabled = !_starting,
             };
             _updateBtn.Click += (s, e) => TriggerAction(
-                "Starting incremental index update...",
+                T("Starting incremental index update..."),
                 () => IndexProcessClient.PostJson("/index/build", new { project = _projectName, force = false, waitSeconds = 0 }));
 
             _closeBtn = new Button
             {
-                Text = "Close",
+                Text = T("Close"),
                 DialogResult = DialogResult.OK,
-                Location = new Point(455, 212),
+                Location = new Point(515, 232),
                 Size = new Size(85, 28),
             };
 
@@ -107,8 +110,11 @@ namespace CitaviMcp.AddOn
             Controls.Add(_titleLabel);
             Controls.Add(_statusLabel);
             Controls.Add(_progressBar);
-            Controls.Add(_cancelBuildBtn);
-            Controls.Add(_updateBtn);
+            // Side by side whatever their width is: it depends on the language.
+            var buildButtons = new FlowLayoutPanel { Location = new Point(20, 232), Size = new Size(485, 30), WrapContents = false };
+            buildButtons.Controls.Add(_cancelBuildBtn);
+            buildButtons.Controls.Add(_updateBtn);
+            Controls.Add(buildButtons);
             Controls.Add(_closeBtn);
 
             AcceptButton = _closeBtn;
@@ -136,7 +142,7 @@ namespace CitaviMcp.AddOn
 
         public static void ShowStatus(IWin32Window owner, string projectName)
         {
-            using (var dlg = new FulltextIndexDialog(owner, projectName, "Loading fulltext index status...", null))
+            using (var dlg = new FulltextIndexDialog(owner, projectName, T("Loading fulltext index status..."), null))
             {
                 ShowModal(dlg, owner);
             }
@@ -191,7 +197,7 @@ namespace CitaviMcp.AddOn
                         _actionError = ex.GetBaseException().Message;
                         _progressBar.Style = ProgressBarStyle.Continuous;
                         _progressBar.Value = 0;
-                        _statusLabel.Text = "Error: " + _actionError;
+                        _statusLabel.Text = T("Error: {0}", _actionError);
                         _updateBtn.Enabled = true;
                         _cancelBuildBtn.Enabled = false;
                     });
@@ -202,7 +208,7 @@ namespace CitaviMcp.AddOn
         private void TriggerCancel()
         {
             _cancelBuildBtn.Enabled = false;
-            _statusLabel.Text = "Cancelling build (saving completed progress)...";
+            _statusLabel.Text = T("Cancelling build (saving completed progress)...");
             Task.Run(() =>
             {
                 try
@@ -242,7 +248,7 @@ namespace CitaviMcp.AddOn
                     SafeUi(() =>
                     {
                         if (!_starting)
-                            _statusLabel.Text = "Status unavailable: " + ex.GetBaseException().Message;
+                            _statusLabel.Text = T("Status unavailable: {0}", ex.GetBaseException().Message);
                     });
                 }
                 finally
@@ -268,11 +274,11 @@ namespace CitaviMcp.AddOn
                 var chunks = (int?)build["totalChunks"] ?? 0;
                 var current = (string)build["currentReference"];
 
-                sb.AppendLine($"Status: Running ({processed} / {total} references)");
-                sb.AppendLine($"Indexed: {indexed}   Reused: {reused}   Chunks: {chunks}");
+                sb.AppendLine(T("Status: Running ({0} / {1} references)", processed, total));
+                sb.AppendLine(T("Indexed: {0}   Reused: {1}   Passages: {2}", indexed, reused, chunks));
                 if (!string.IsNullOrWhiteSpace(current))
-                    sb.AppendLine($"Current: {Truncate(current, 70)}");
-                sb.AppendLine("You may close this window — indexing continues in the background.");
+                    sb.AppendLine(T("Current: {0}", Truncate(current, 70)));
+                sb.AppendLine(T("You may close this window. Indexing continues in the background."));
 
                 if (total > 0)
                 {
@@ -302,24 +308,25 @@ namespace CitaviMcp.AddOn
                     var lastBuilt = (string)payload["lastBuiltUtc"];
 
                     var headerState = string.Equals(state, "cancelled", StringComparison.OrdinalIgnoreCase)
-                        ? "Cancelled (partial checkpoint saved)"
-                        : (string.Equals(state, "failed", StringComparison.OrdinalIgnoreCase) ? "Failed" : "Ready");
+                        ? T("Cancelled (partial checkpoint saved)")
+                        : (string.Equals(state, "failed", StringComparison.OrdinalIgnoreCase) ? T("Failed") : T("Ready"));
 
-                    sb.AppendLine($"Status: {headerState}");
-                    sb.AppendLine($"Indexed references: {indexedRefs} / {totalRefs}   Chunks: {chunks}   Sidecars: {sidecars}");
-                    sb.AppendLine($"Missing text: {missingText}   Missing local PDF: {missingLocal}   Errors: {errors}");
+                    sb.AppendLine(T("Status: {0}", headerState));
+                    sb.AppendLine(T("Indexed references: {0} / {1}   Passages: {2}   Sidecars: {3}", indexedRefs, totalRefs, chunks, sidecars));
+                    sb.AppendLine(T("Missing text: {0}   Missing local PDF: {1}   Errors: {2}", missingText, missingLocal, errors));
                     if (payload["semantic"] is JObject semantic)
                     {
-                        sb.AppendLine($"Semantic search: {(int?)semantic["embeddedChunks"] ?? 0} / {(int?)semantic["totalChunks"] ?? 0} chunks ({(string)semantic["state"]})");
+                        sb.AppendLine(T("Semantic search: {0} / {1} passages ({2})",
+                            (int?)semantic["embeddedChunks"] ?? 0, (int?)semantic["totalChunks"] ?? 0, SemanticState((string)semantic["state"])));
                         var semanticErr = (string)semantic["error"];
                         if (!string.IsNullOrWhiteSpace(semanticErr))
-                            sb.AppendLine($"Semantic search error: {Truncate(semanticErr, 90)}");
+                            sb.AppendLine(T("Semantic search error: {0}", Truncate(semanticErr, 90)));
                     }
                     if (!string.IsNullOrWhiteSpace(lastBuilt))
-                        sb.AppendLine($"Last built (UTC): {lastBuilt}");
+                        sb.AppendLine(T("Last built (UTC): {0}", lastBuilt));
                     var buildErr = (string)build?["error"];
                     if (!string.IsNullOrWhiteSpace(buildErr))
-                        sb.AppendLine($"Last error: {Truncate(buildErr, 90)}");
+                        sb.AppendLine(T("Last error: {0}", Truncate(buildErr, 90)));
 
                     _progressBar.Style = ProgressBarStyle.Continuous;
                     _progressBar.Value = 100;
@@ -327,13 +334,13 @@ namespace CitaviMcp.AddOn
                 else
                 {
                     if (string.Equals(state, "failed", StringComparison.OrdinalIgnoreCase))
-                        sb.AppendLine("Last build failed: " + Truncate((string)build?["error"] ?? "unknown error", 110));
+                        sb.AppendLine(T("Last build failed: {0}", Truncate((string)build?["error"] ?? T("unknown error"), 110)));
                     else if (string.Equals(state, "cancelled", StringComparison.OrdinalIgnoreCase))
-                        sb.AppendLine("Build cancelled before first checkpoint.");
+                        sb.AppendLine(T("Build cancelled before first checkpoint."));
                     else
-                        sb.AppendLine("No local fulltext index exists yet for this project.");
+                        sb.AppendLine(T("No local fulltext index exists yet for this project."));
 
-                    sb.AppendLine("Use Update Index or select references to build the search index.");
+                    sb.AppendLine(T("Use Update Index or select references to build the search index."));
                     _progressBar.Style = ProgressBarStyle.Continuous;
                     _progressBar.Value = 0;
                 }
@@ -343,6 +350,18 @@ namespace CitaviMcp.AddOn
             }
 
             _statusLabel.Text = sb.ToString().TrimEnd();
+        }
+
+        private static string SemanticState(string state)
+        {
+            switch (state)
+            {
+                case "idle": return T("idle");
+                case "preparing": return T("preparing");
+                case "running": return T("running");
+                case "failed": return T("failed");
+                default: return state;
+            }
         }
 
         private void SafeUi(Action action)

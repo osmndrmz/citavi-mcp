@@ -20,6 +20,7 @@ namespace SwissAcademic.Citavi.Shell
     {
         public virtual void OnHostingFormLoaded(T mainForm) { }
         public virtual void OnApplicationIdle(T form) { }
+        public virtual void OnLocalizing(T form) { }
         public virtual void OnBeforePerformingCommand(T form, SwissAcademic.Controls.BeforePerformingCommandEventArgs e) { }
     }
 }

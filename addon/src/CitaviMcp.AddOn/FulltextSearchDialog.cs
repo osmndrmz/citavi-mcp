@@ -113,7 +113,7 @@ namespace CitaviMcp.AddOn
 
             var lblQuery = new Label
             {
-                Text = T("Query:", "Aranan:"),
+                Text = T("Query:"),
                 AutoSize = true,
                 Anchor = AnchorStyles.Left,
             };
@@ -125,9 +125,9 @@ namespace CitaviMcp.AddOn
 
             _btnSearch = new Button
             {
-                Text = T("Search", "Ara"),
-                Width = 92,
-                Height = 26,
+                Text = T("Search"),
+                AutoSize = true,
+                MinimumSize = new Size(92, 26),
                 Anchor = AnchorStyles.Right,
                 UseVisualStyleBackColor = true,
             };
@@ -135,9 +135,9 @@ namespace CitaviMcp.AddOn
 
             _btnIndexStatus = new Button
             {
-                Text = T("Index Status...", "Dizin durumu..."),
-                Width = 116,
-                Height = 26,
+                Text = T("Index Status..."),
+                AutoSize = true,
+                MinimumSize = new Size(116, 26),
                 Anchor = AnchorStyles.Right,
                 UseVisualStyleBackColor = true,
             };
@@ -164,29 +164,16 @@ namespace CitaviMcp.AddOn
                 WrapContents = true,
             };
 
-            filterFlow.Controls.Add(new Label
-            {
-                Text = T("Source:", "Kaynak türü:"),
-                AutoSize = true,
-                Margin = new Padding(0, 5, 4, 0),
-            });
-
             _cmbSourceType = new ComboBox
             {
                 DropDownStyle = ComboBoxStyle.DropDownList,
                 Width = 128,
                 Margin = new Padding(0, 1, 12, 0),
             };
-            _cmbSourceType.Items.AddRange(new object[] { T("All", "Tümü"), T("PDF / Sidecar", "PDF"), T("Knowledge items", "Bilgi fişleri"), T("Abstracts & Notes", "Özet ve notlar") });
+            _cmbSourceType.Items.AddRange(new object[] { T("All"), T("PDF / Sidecar"), T("Knowledge items"), T("Abstracts & Notes") });
             _cmbSourceType.SelectedIndex = 0;
-            filterFlow.Controls.Add(_cmbSourceType);
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = T("Language:", "Dil:"),
-                AutoSize = true,
-                Margin = new Padding(0, 5, 4, 0),
-            });
+            FitWidth(_cmbSourceType);
+            filterFlow.Controls.Add(Labelled(T("Source:"), _cmbSourceType));
 
             _cmbLanguage = new ComboBox
             {
@@ -194,16 +181,10 @@ namespace CitaviMcp.AddOn
                 Width = 95,
                 Margin = new Padding(0, 1, 12, 0),
             };
-            _cmbLanguage.Items.AddRange(new object[] { T("All", "Tümü"), "tr", "en", "ar", "de" });
+            _cmbLanguage.Items.AddRange(new object[] { T("All"), "tr", "en", "ar", "de" });
             _cmbLanguage.SelectedIndex = 0;
-            filterFlow.Controls.Add(_cmbLanguage);
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = T("Match:", "Eşleşme:"),
-                AutoSize = true,
-                Margin = new Padding(0, 5, 4, 0),
-            });
+            FitWidth(_cmbLanguage);
+            filterFlow.Controls.Add(Labelled(T("Language:"), _cmbLanguage));
 
             _cmbMode = new ComboBox
             {
@@ -212,26 +193,20 @@ namespace CitaviMcp.AddOn
                 Margin = new Padding(0, 1, 12, 0),
             };
             // Order must match SearchModes.
-            _cmbMode.Items.AddRange(new object[] { T("Words + meaning", "Kelime + anlam"), T("Words only", "Yalnız kelime"), T("Meaning only", "Yalnız anlam") });
+            _cmbMode.Items.AddRange(new object[] { T("Words + meaning"), T("Words only"), T("Meaning only") });
             _cmbMode.SelectedIndex = 0;
-            filterFlow.Controls.Add(_cmbMode);
+            FitWidth(_cmbMode);
+            filterFlow.Controls.Add(Labelled(T("Match:"), _cmbMode));
 
             _chkIncludeRefs = new CheckBox
             {
-                Text = T("Include refs & appendix", "Kaynakça ve ekler dahil"),
+                Text = T("Include refs & appendix"),
                 UseMnemonic = false,
                 AutoSize = true,
                 Checked = false,
                 Margin = new Padding(0, 4, 12, 0),
             };
             filterFlow.Controls.Add(_chkIncludeRefs);
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = T("Per ref:", "Eser başına:"),
-                AutoSize = true,
-                Margin = new Padding(0, 5, 4, 0),
-            });
 
             _numPerRef = new NumericUpDown
             {
@@ -241,14 +216,7 @@ namespace CitaviMcp.AddOn
                 Width = 48,
                 Margin = new Padding(0, 2, 12, 0),
             };
-            filterFlow.Controls.Add(_numPerRef);
-
-            filterFlow.Controls.Add(new Label
-            {
-                Text = T("Limit:", "En çok:"),
-                AutoSize = true,
-                Margin = new Padding(0, 5, 4, 0),
-            });
+            filterFlow.Controls.Add(Labelled(T("Per ref:"), _numPerRef));
 
             _numLimit = new NumericUpDown
             {
@@ -258,11 +226,11 @@ namespace CitaviMcp.AddOn
                 Width = 56,
                 Margin = new Padding(0, 2, 0, 0),
             };
-            filterFlow.Controls.Add(_numLimit);
+            filterFlow.Controls.Add(Labelled(T("Limit:"), _numLimit));
 
             filterFlow.Controls.Add(new Label
             {
-                Text = T("(';' separates queries)", "(birden çok arama için ';')"),
+                Text = T("(';' separates queries)"),
                 AutoSize = true,
                 ForeColor = SystemColors.GrayText,
                 Margin = new Padding(8, 5, 0, 0),
@@ -285,47 +253,47 @@ namespace CitaviMcp.AddOn
             {
                 Dock = DockStyle.Top,
                 Height = 20,
-                Text = T("Enter a query (e.g. 'illiyet tazmin; causality; السببية') and press Search.",
-                    "Aranacak kelimeleri yazıp Ara'ya basın (ör. 'illiyet tazmin; causality; السببية')."),
+                Text = T("Enter a query (e.g. 'illiyet tazmin; causality; السببية') and press Search."),
                 ForeColor = SystemColors.ControlDarkDark,
                 AutoEllipsis = true,
             };
 
-            var actionPanel = new Panel
+            var actionPanel = new FlowLayoutPanel
             {
                 Dock = DockStyle.Bottom,
                 Height = 32,
+                WrapContents = false,
             };
 
             _btnGoToRef = new Button
             {
-                Text = T("Open in Citavi", "Citavi'de aç"),
+                Text = T("Open in Citavi"),
                 UseVisualStyleBackColor = true,
-                Width = 120,
-                Height = 26,
-                Location = new Point(0, 3),
+                AutoSize = true,
+                MinimumSize = new Size(120, 26),
+                Margin = new Padding(0, 3, 8, 0),
                 Enabled = false,
             };
             _btnGoToRef.Click += (s, e) => SelectSelectedReference();
 
             _btnCopyPassage = new Button
             {
-                Text = T("Copy with Citation", "Atıfla kopyala"),
+                Text = T("Copy with Citation"),
                 UseVisualStyleBackColor = true,
-                Width = 132,
-                Height = 26,
-                Location = new Point(128, 3),
+                AutoSize = true,
+                MinimumSize = new Size(132, 26),
+                Margin = new Padding(0, 3, 8, 0),
                 Enabled = false,
             };
             _btnCopyPassage.Click += (s, e) => CopySelectedPassage();
 
             _btnCreateKi = new Button
             {
-                Text = T("Add as Knowledge Item", "Bilgi fişi olarak ekle"),
+                Text = T("Add as Knowledge Item"),
                 UseVisualStyleBackColor = true,
-                Width = 160,
-                Height = 26,
-                Location = new Point(268, 3),
+                AutoSize = true,
+                MinimumSize = new Size(160, 26),
+                Margin = new Padding(0, 3, 8, 0),
                 Enabled = false,
             };
             _btnCreateKi.Click += (s, e) => AddSelectedAsKnowledgeItem();
@@ -365,14 +333,18 @@ namespace CitaviMcp.AddOn
                 HideSelection = false,
                 MultiSelect = false,
             };
-            _lstHits.Columns.Add(T("Score", "Puan"), 58, HorizontalAlignment.Right);
-            _lstHits.Columns.Add(T("Reference", "Eser"), 220);
-            _lstHits.Columns.Add(T("Page", "Sayfa"), 62, HorizontalAlignment.Center);
-            _lstHits.Columns.Add(T("Source", "Kaynak"), 52, HorizontalAlignment.Center);
-            _lstHits.Columns.Add(T("Section", "Bölüm"), 92);
-            _lstHits.Columns.Add(T("Lang", "Dil"), 44, HorizontalAlignment.Center);
-            _lstHits.Columns.Add(T("2nd", "İkincil"), T("2nd", "İkincil").Length > 3 ? 56 : 38, HorizontalAlignment.Center);
-            _lstHits.Columns.Add(T("Snippet", "Metin"), 310);
+            _lstHits.Columns.Add(T("Score"), 58, HorizontalAlignment.Right);
+            _lstHits.Columns.Add(T("Reference"), 220);
+            _lstHits.Columns.Add(T("Page"), 62, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Source"), 52, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Section"), 92);
+            _lstHits.Columns.Add(T("Lang"), 44, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("2nd"), 38, HorizontalAlignment.Center);
+            _lstHits.Columns.Add(T("Snippet"), 310);
+
+            // The widths above suit the English headers.
+            foreach (ColumnHeader column in _lstHits.Columns)
+                column.Width = Math.Max(column.Width, TextRenderer.MeasureText(column.Text, Font).Width + 14);
 
             _lstHits.SelectedIndexChanged += (s, e) => OnHitSelected();
             _lstHits.DoubleClick += (s, e) => SelectSelectedReference();
@@ -387,7 +359,7 @@ namespace CitaviMcp.AddOn
             {
                 Dock = DockStyle.Top,
                 Height = 22,
-                Text = T("Passage Preview", "Bulunan metin"),
+                Text = T("Passage Preview"),
                 Font = new Font("Segoe UI", 9F, FontStyle.Bold),
                 AutoEllipsis = true,
             };
@@ -416,6 +388,22 @@ namespace CitaviMcp.AddOn
 
             AcceptButton = _btnSearch;
             Shown += (s, e) => _txtQuery.Focus();
+        }
+
+        /// <summary>A label with its control, which stay together when the row wraps.</summary>
+        private static Control Labelled(string text, Control control)
+        {
+            var pair = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
+            pair.Controls.Add(new Label { Text = text, AutoSize = true, Margin = new Padding(0, 5, 4, 0) });
+            pair.Controls.Add(control);
+            return pair;
+        }
+
+        /// <summary>Widens a drop-down list to its longest entry, which depends on the language.</summary>
+        private void FitWidth(ComboBox box)
+        {
+            var longest = box.Items.Cast<object>().Max(i => TextRenderer.MeasureText(i.ToString(), Font).Width);
+            box.Width = Math.Max(box.Width, longest + SystemInformation.VerticalScrollBarWidth + 8);
         }
 
         /// <summary>Height of the result list above the passage, or 0 when there is no room for both.</summary>
@@ -477,7 +465,7 @@ namespace CitaviMcp.AddOn
             var rawQuery = (_txtQuery.Text ?? "").Trim();
             if (rawQuery.Length == 0)
             {
-                MessageBox.Show(this, T("Enter at least one search term.", "En az bir kelime yazın."), "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, T("Enter at least one search term."), "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 _txtQuery.Focus();
                 return;
             }
@@ -521,7 +509,7 @@ namespace CitaviMcp.AddOn
             var gen = Interlocked.Increment(ref _searchGeneration);
             _currentQueryTerms = ExtractQueryTerms(queries);
 
-            SetBusyState(true, T("Searching fulltext index...", "Tam metin dizininde aranıyor..."));
+            SetBusyState(true, T("Searching fulltext index..."));
             ClearSelectionAndPreview();
 
             var body = new
@@ -560,7 +548,7 @@ namespace CitaviMcp.AddOn
                             return;
                         }
                         var message = Explain(ex.Message);
-                        SetBusyState(false, T("Search failed: ", "Arama yapılamadı: ") + message);
+                        SetBusyState(false, T("Search failed: {0}", message));
                         MessageBox.Show(this, message, "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 }
@@ -571,11 +559,9 @@ namespace CitaviMcp.AddOn
         private static string Explain(string message)
         {
             if (message.StartsWith("No fulltext index exists", StringComparison.Ordinal))
-                return T("This project has no fulltext index yet. Select references in Citavi and choose Tools > Citavi MCP > Fulltext Index > Index Selected Reference(s).",
-                    "Bu projenin tam metin dizini henüz yok. Citavi'de eserleri seçip Tools > Citavi MCP > Fulltext Index > Index Selected Reference(s) komutunu verin.");
+                return T("This project has no fulltext index yet. Select references in Citavi and choose Tools > Citavi MCP > Fulltext Index > Index Selected Reference(s).");
             if (message.StartsWith("No passage is embedded yet", StringComparison.Ordinal) || message.StartsWith("Semantic search is switched off", StringComparison.Ordinal))
-                return T("Search by meaning is not set up for this project yet. Choose \"Words only\" or \"Words + meaning\".",
-                    "Bu projede anlama göre arama henüz kurulmadı. \"Yalnız kelime\" ya da \"Kelime + anlam\" seçin.");
+                return T("Search by meaning is not set up for this project yet. Choose \"Words only\" or \"Words + meaning\".");
             return message;
         }
 
@@ -621,13 +607,13 @@ namespace CitaviMcp.AddOn
                                 srcDisplay = string.IsNullOrEmpty(hit.TextSource) ? "pdf" : hit.TextSource;
                                 break;
                             case "knowledge":
-                                srcDisplay = "ki";
+                                srcDisplay = T("KI");
                                 break;
                             case "abstract":
-                                srcDisplay = "abstract";
+                                srcDisplay = T("abs");
                                 break;
                             case "note":
-                                srcDisplay = "note";
+                                srcDisplay = T("note");
                                 break;
                             default:
                                 srcDisplay = hit.SourceType;
@@ -641,9 +627,9 @@ namespace CitaviMcp.AddOn
                         item.SubItems.Add(hit.ShortCitation);
                         item.SubItems.Add(pageDisplay);
                         item.SubItems.Add(srcDisplay);
-                        item.SubItems.Add(hit.Section);
+                        item.SubItems.Add(SectionName(hit.Section));
                         item.SubItems.Add(hit.Language);
-                        item.SubItems.Add(hit.SecondaryClaim ? "yes" : "");
+                        item.SubItems.Add(hit.SecondaryClaim ? T("yes") : "");
                         item.SubItems.Add(snippet);
                         _lstHits.Items.Add(item);
                     }
@@ -662,10 +648,10 @@ namespace CitaviMcp.AddOn
             }
             else
             {
-                _lblPassageHeader.Text = T("Passage Preview", "Bulunan metin");
+                _lblPassageHeader.Text = T("Passage Preview");
                 _txtPassage.Clear();
                 _txtPassage.RightToLeft = RightToLeft.No;
-                _txtPassage.Text = T("No matching passages found.", "Eşleşen metin bulunamadı.");
+                _txtPassage.Text = T("No matching passages found.");
             }
         }
 
@@ -765,9 +751,9 @@ namespace CitaviMcp.AddOn
             var parts = new List<string>();
             if (!string.IsNullOrEmpty(shortCitation)) parts.Add(shortCitation);
             if (!string.IsNullOrEmpty(pageLabel)) parts.Add(pageLabel);
-            if (!string.IsNullOrEmpty(section)) parts.Add(section);
-            if (secondaryClaim) parts.Add("[Secondary Claim]");
-            _lblPassageHeader.Text = parts.Count > 0 ? string.Join("  |  ", parts) : "Passage Preview";
+            if (!string.IsNullOrEmpty(section)) parts.Add(SectionName(section));
+            if (secondaryClaim) parts.Add(T("[Secondary Claim]"));
+            _lblPassageHeader.Text = parts.Count > 0 ? string.Join("  |  ", parts) : T("Passage Preview");
 
             _txtPassage.SuspendLayout();
             _txtPassage.Clear();
@@ -842,7 +828,7 @@ namespace CitaviMcp.AddOn
                 var reference = FindReferenceById(_selectedHit.ReferenceId);
                 if (reference == null)
                 {
-                    MessageBox.Show(this, T("Reference not found in the active Citavi project.", "Eser açık Citavi projesinde bulunamadı."), "Citavi MCP",
+                    MessageBox.Show(this, T("Reference not found in the active Citavi project."), "Citavi MCP",
                         MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
@@ -850,7 +836,7 @@ namespace CitaviMcp.AddOn
                 SetEnumProp(_mainForm, "ActiveWorkspace", "ReferenceEditor");
                 if (!SetPropIfWritable(_mainForm, "ActiveReference", reference))
                 {
-                    MessageBox.Show(this, T("Unable to set ActiveReference on Citavi MainForm.", "Eser Citavi penceresinde seçilemedi."), "Citavi MCP",
+                    MessageBox.Show(this, T("Unable to set ActiveReference on Citavi MainForm."), "Citavi MCP",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -873,12 +859,12 @@ namespace CitaviMcp.AddOn
                         }
                         else
                         {
-                            _lblCoverage.Text = T("Opened PDF in Citavi preview: ", "PDF Citavi'de açıldı: ") + _selectedHit.ShortCitation;
+                            _lblCoverage.Text = T("Opened PDF in Citavi preview: {0}", _selectedHit.ShortCitation);
                         }
                     }
                     else
                     {
-                        _lblCoverage.Text = T("Selected reference in Citavi (PDF attachment not found locally).", "Eser Citavi'de seçildi (PDF bu bilgisayarda bulunamadı).");
+                        _lblCoverage.Text = T("Selected reference in Citavi (PDF attachment not found locally).");
                     }
                 }
                 else if (srcType == "knowledge")
@@ -896,22 +882,22 @@ namespace CitaviMcp.AddOn
                             {
                                 InvokeAny(preview, "ShowPdfLinkAsync", _mainForm, ki);
                             }
-                            _lblCoverage.Text = T("Opened linked PDF highlight for Knowledge Item.", "Bilgi fişinin PDF'teki işareti açıldı.");
+                            _lblCoverage.Text = T("Opened linked PDF highlight for Knowledge Item.");
                         }
                         else
                         {
-                            _lblCoverage.Text = T("Selected Knowledge Item in Citavi.", "Bilgi fişi Citavi'de seçildi.");
+                            _lblCoverage.Text = T("Selected Knowledge Item in Citavi.");
                         }
                     }
                     else
                     {
-                        _lblCoverage.Text = T("Selected reference in Quotations tab.", "Eserin alıntılar sekmesi açıldı.");
+                        _lblCoverage.Text = T("Selected reference in Quotations tab.");
                     }
                 }
                 else if (srcType == "abstract" || srcType == "note")
                 {
                     SetEnumProp(_mainForm, "ActiveReferenceEditorTabPage", "Content");
-                    _lblCoverage.Text = T("Opened reference Content tab in Citavi.", "Eserin içerik sekmesi açıldı.");
+                    _lblCoverage.Text = T("Opened reference Content tab in Citavi.");
                 }
 
                 if (_mainForm.WindowState == FormWindowState.Minimized)
@@ -922,7 +908,7 @@ namespace CitaviMcp.AddOn
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, T("Could not open result in Citavi: ", "Sonuç Citavi'de açılamadı: ") + ex.Message, "Citavi MCP",
+                MessageBox.Show(this, T("Could not open result in Citavi: {0}", ex.Message), "Citavi MCP",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -948,7 +934,7 @@ namespace CitaviMcp.AddOn
         {
             var targetLocId = Cv.Get(targetLocation, "Id")?.ToString();
             var ticks = 0;
-            _lblCoverage.Text = string.Format(T("Opening PDF page {0} in Citavi...", "PDF'in {0}. sayfası açılıyor..."), targetPage);
+            _lblCoverage.Text = T("Opening PDF page {0} in Citavi...", targetPage);
 
             _pdfNavTimer = new System.Windows.Forms.Timer { Interval = 150 };
             _pdfNavTimer.Tick += (s, e) =>
@@ -959,7 +945,7 @@ namespace CitaviMcp.AddOn
                     StopPendingPdfNavigation();
                     if (!IsDisposed && ticks > 40)
                     {
-                        _lblCoverage.Text = string.Format(T("Timed out waiting for PDF preview (page {0}).", "PDF önizlemesi zamanında açılmadı (sayfa {0})."), targetPage);
+                        _lblCoverage.Text = T("Timed out waiting for PDF preview (page {0}).", targetPage);
                     }
                     return;
                 }
@@ -1003,7 +989,7 @@ namespace CitaviMcp.AddOn
                 var viewer = GetPropAny(pvc, "Viewer");
                 if (viewer == null)
                 {
-                    _lblCoverage.Text = string.Format(T("Opened PDF at page {0}.", "PDF'in {0}. sayfası açıldı."), page);
+                    _lblCoverage.Text = T("Opened PDF at page {0}.", page);
                     return;
                 }
 
@@ -1014,14 +1000,14 @@ namespace CitaviMcp.AddOn
                 var hltsType = Cv.FindType("pdftron.PDF.Highlights");
                 if (docType == null || searchType == null || hltsType == null)
                 {
-                    _lblCoverage.Text = string.Format(T("Opened PDF at page {0}.", "PDF'in {0}. sayfası açıldı."), page);
+                    _lblCoverage.Text = T("Opened PDF at page {0}.", page);
                     return;
                 }
 
                 var runMethod = searchType.GetMethod("Run", BindingFlags.Public | BindingFlags.Instance);
                 if (runMethod == null)
                 {
-                    _lblCoverage.Text = string.Format(T("Opened PDF at page {0}.", "PDF'in {0}. sayfası açıldı."), page);
+                    _lblCoverage.Text = T("Opened PDF at page {0}.", page);
                     return;
                 }
 
@@ -1128,20 +1114,20 @@ namespace CitaviMcp.AddOn
                         }
                     }
 
-                    _lblCoverage.Text = string.Format(T("Opened PDF page {0} and highlighted {1} match(es).", "PDF'in {0}. sayfası açıldı, {1} yer işaretlendi."), page, matchedCount);
+                    _lblCoverage.Text = T("Opened PDF page {0} and highlighted {1} match(es).", page, matchedCount);
                     BridgeLog.Write(string.Format("Fulltext navigation: page={0}, highlighted={1}, rects={2}, yellow={3}",
                         page, matchedCount, matchedRects.Count, yellowOk));
                 }
                 else
                 {
-                    _lblCoverage.Text = string.Format(T("Opened PDF page {0} (no selectable text match on PDF page).", "PDF'in {0}. sayfası açıldı, aranan metin sayfada bulunamadı."), page);
+                    _lblCoverage.Text = T("Opened PDF page {0} (no selectable text match on PDF page).", page);
                     BridgeLog.Write(string.Format("Fulltext navigation: page={0}, no PDF text match", page));
                 }
             }
             catch (Exception ex)
             {
                 BridgeLog.Write("NavigateAndHighlightInPdf failed: " + ex);
-                _lblCoverage.Text = string.Format(T("Opened PDF page {0} (highlight failed: {1}).", "PDF'in {0}. sayfası açıldı, işaretleme başarısız: {1}"), page, ex.Message);
+                _lblCoverage.Text = T("Opened PDF page {0} (highlight failed: {1}).", page, ex.Message);
             }
         }
 
@@ -1750,14 +1736,14 @@ namespace CitaviMcp.AddOn
                 : "\"" + text + "\"\r\n— " + cite + ", " + page;
 
             Clipboard.SetText(formatted);
-            _lblCoverage.Text = T("Copied passage + citation to clipboard.", "Metin, eser adı ve sayfasıyla kopyalandı.");
+            _lblCoverage.Text = T("Copied passage + citation to clipboard.");
         }
 
         private void AddSelectedAsKnowledgeItem()
         {
             if (BridgeConfig.Current != null && BridgeConfig.Current.ReadOnly)
             {
-                MessageBox.Show(this, "Citavi MCP is in ReadOnly mode; creating Knowledge Items is disabled.",
+                MessageBox.Show(this, T("Citavi MCP is in read-only mode; creating Knowledge Items is disabled."),
                     "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -1770,7 +1756,7 @@ namespace CitaviMcp.AddOn
             var exactText = (_selectedFullText ?? _selectedHit.Text ?? "").Trim();
             if (exactText.Length == 0)
             {
-                MessageBox.Show(this, T("Selected passage has no text.", "Seçilen sonuçta metin yok."), "Citavi MCP",
+                MessageBox.Show(this, T("Selected passage has no text."), "Citavi MCP",
                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
@@ -1779,8 +1765,8 @@ namespace CitaviMcp.AddOn
             {
                 var confirm = MessageBox.Show(
                     this,
-                    "This chunk is flagged as a secondary/cited claim (secondaryClaim = true). Verify the primary source before citing.\n\nAdd as DirectQuotation anyway?",
-                    "Secondary Claim Warning",
+                    T("This passage seems to report what another source says. Verify the primary source before citing.\n\nAdd as direct quotation anyway?"),
+                    T("Secondary Claim Warning"),
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Warning);
                 if (confirm != DialogResult.Yes)
@@ -1794,7 +1780,7 @@ namespace CitaviMcp.AddOn
                 var reference = FindReferenceById(_selectedHit.ReferenceId);
                 if (reference == null)
                 {
-                    MessageBox.Show(this, T("Reference not found in the active Citavi project.", "Eser açık Citavi projesinde bulunamadı."), "Citavi MCP",
+                    MessageBox.Show(this, T("Reference not found in the active Citavi project."), "Citavi MCP",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
@@ -1830,11 +1816,11 @@ namespace CitaviMcp.AddOn
                     Cv.SetFromString(ki, "CoreStatement", coreStatement);
                 }
 
-                _lblCoverage.Text = "Added DirectQuotation Knowledge Item to " + _selectedHit.ShortCitation + ".";
+                _lblCoverage.Text = T("Added a direct quotation to {0}.", _selectedHit.ShortCitation);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, T("Failed to create Knowledge Item: ", "Bilgi fişi eklenemedi: ") + ex.Message, "Citavi MCP",
+                MessageBox.Show(this, T("Failed to create Knowledge Item: {0}", ex.Message), "Citavi MCP",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -1918,21 +1904,19 @@ namespace CitaviMcp.AddOn
 
         private static string FormatCoverage(JObject result, int shownCount)
         {
-            if (result == null) return shownCount + " hit(s).";
+            if (result == null) return T("{0} hit(s).", shownCount);
             var totalCandidates = (int?)result["totalCandidates"] ?? shownCount;
             var cov = result["coverage"] as JObject;
-            if (cov == null) return shownCount + " hit(s) (candidates: " + totalCandidates + ").";
+            if (cov == null) return T("{0} hit(s) (candidates: {1}).", shownCount, totalCandidates);
 
             var inScope = (int?)cov["referencesInScope"] ?? 0;
             var indexed = (int?)cov["referencesIndexed"] ?? 0;
             var missing = (int?)cov["referencesMissingText"] ?? 0;
             var stale = (int?)cov["referencesStale"] ?? 0;
             var byMeaning = (bool?)(result["semantic"] as JObject)?["used"] ?? false;
-            return string.Format(
-                T("{0} hit(s) ({1} candidates, {6})  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
-                    "{0} sonuç ({1} aday, {6})  |  Dizindeki eser: {2}/{3}, metni olmayan: {4}, eskimiş: {5}"),
+            return T("{0} hit(s) ({1} candidates, {6})  |  Coverage: {2}/{3} refs indexed, {4} missing text, {5} stale",
                 shownCount, totalCandidates, indexed, inScope, missing, stale,
-                byMeaning ? T("by meaning", "anlama göre") : T("by words", "kelimeye göre"));
+                byMeaning ? T("by meaning") : T("by words"));
         }
 
         private static string FormatPageShort(string printedPage, int pdfPage, string sourceType)
@@ -1940,20 +1924,14 @@ namespace CitaviMcp.AddOn
             switch ((sourceType ?? "").ToLowerInvariant())
             {
                 case "abstract":
-                    return "abs";
+                    return T("abs");
                 case "note":
-                    return "note";
+                    return T("note");
                 case "knowledge":
-                    return !string.IsNullOrWhiteSpace(printedPage) ? "p." + printedPage : "KI";
+                    return !string.IsNullOrWhiteSpace(printedPage) ? T("p. {0}", printedPage) : T("KI");
                 default:
-                    if (!string.IsNullOrWhiteSpace(printedPage))
-                    {
-                        var pdfStr = pdfPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                        return (pdfPage > 0 && printedPage != pdfStr)
-                            ? "p." + printedPage + " (" + pdfPage + ")"
-                            : "p." + printedPage;
-                    }
-                    return pdfPage > 0 ? "pdf " + pdfPage : "";
+                    if (string.IsNullOrWhiteSpace(printedPage)) return pdfPage > 0 ? "pdf " + pdfPage : "";
+                    return HasOwnPdfPage(printedPage, pdfPage) ? T("p. {0}", printedPage) + " (" + pdfPage + ")" : T("p. {0}", printedPage);
             }
         }
 
@@ -1962,26 +1940,36 @@ namespace CitaviMcp.AddOn
             switch ((sourceType ?? "").ToLowerInvariant())
             {
                 case "abstract":
-                    return "Abstract";
+                    return T("Abstract");
                 case "note":
-                    return "Reference note";
+                    return T("Reference note");
                 case "knowledge":
                     return !string.IsNullOrWhiteSpace(printedPage)
-                        ? "Knowledge Item (p. " + printedPage + ")"
-                        : "Knowledge Item";
+                        ? T("Knowledge Item (p. {0})", printedPage)
+                        : T("Knowledge Item");
                 default:
-                    if (!string.IsNullOrWhiteSpace(printedPage))
-                    {
-                        var pdfStr = pdfPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                        if (pdfPage > 0 && printedPage != pdfStr)
-                        {
-                            return "p. " + printedPage + " (PDF p. " + pdfPage + ")";
-                        }
-                        return "p. " + printedPage;
-                    }
-                    return pdfPage > 0 ? "PDF p. " + pdfPage : "";
+                    if (string.IsNullOrWhiteSpace(printedPage)) return pdfPage > 0 ? T("PDF p. {0}", pdfPage) : "";
+                    return HasOwnPdfPage(printedPage, pdfPage)
+                        ? T("p. {0} (PDF p. {1})", printedPage, pdfPage)
+                        : T("p. {0}", printedPage);
             }
         }
+
+        private static string SectionName(string section)
+        {
+            switch (section)
+            {
+                case "main": return T("main text");
+                case "front": return T("front matter");
+                case "references": return T("bibliography");
+                case "appendix": return T("appendix");
+                case "abstract": return T("Abstract");
+                default: return section; // from a sidecar file
+            }
+        }
+
+        private static bool HasOwnPdfPage(string printedPage, int pdfPage) =>
+            pdfPage > 0 && printedPage != pdfPage.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
         private static string NormalizeSnippet(string text)
         {

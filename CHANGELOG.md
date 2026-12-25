@@ -6,6 +6,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- The add-on's own screens (menu, search tab, index window, messages) appear in the language of Citavi's interface: Turkish, German, French, Italian, Spanish, Portuguese and Polish besides English, also when the language is switched while Citavi is open. The new setting `language` picks one regardless of Citavi ([docs/USAGE.md](docs/USAGE.md#language-of-the-screens)). Tool names, tool descriptions, tool errors and the log stay English.
 - Semantic search across languages (ADR 0003, Phase 3): `citavi_index_build semantic=true` embeds passages through a local or remote OpenAI-compatible API; `citavi_search_fulltext` combines words and meaning (`mode`), and reports `similarity`, `matchedBy` and coverage. New settings `embeddings`, `embeddingUrl`, `embeddingModel`, `embeddingApiKey` ([docs/USAGE.md](docs/USAGE.md#semantic-search)).
 - Fulltext / Semantic tab in Citavi's own search window (`SearchTab.cs`), next to quick search, extended search and saved searches. It replaces the separate Fulltext Search window: the menu entry and the toolbar button open the tab. It offers words, meaning or both.
 - Citations to the exact place: `citavi_search_fulltext` returns `pinpoint`, the verbatim sentence of a hit that answers the query, and PDF search and highlighting now find Arabic passages word by word where PDFTron's own search misses them.

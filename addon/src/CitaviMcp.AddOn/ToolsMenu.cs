@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using CitaviMcp.AddOn.Fulltext;
 using Newtonsoft.Json.Linq;
+using static CitaviMcp.AddOn.UiText;
 
 namespace CitaviMcp.AddOn
 {
@@ -38,6 +39,29 @@ namespace CitaviMcp.AddOn
         private static readonly Dictionary<string, McpClientInfo> Clients =
             new Dictionary<string, McpClientInfo>(StringComparer.Ordinal);
 
+        /// <summary>Menu entries with a fixed text; also used to relabel them when Citavi's language is switched.</summary>
+        private static string Label(string key)
+        {
+            switch (key)
+            {
+                case StatusKey: return T("Status...");
+                case CopyUrlKey: return T("Copy MCP URL");
+                case FulltextMenuKey: return T("Fulltext Index");
+                case SearchFulltextKey: return T("Search Fulltext...");
+                case ToolbarSearchFulltextKey: return T("Fulltext Search");
+                case IndexSelectedKey: return T("Index Selected Reference(s)");
+                case IndexFilteredKey: return T("Index Filtered References");
+                case IndexUpdateKey: return T("Update Index (Incremental)");
+                case IndexRebuildKey: return T("Rebuild Full Index...");
+                case IndexStatusKey: return T("Index Status / Progress...");
+                case IndexClearKey: return T("Clear Local Index...");
+                case OpenConfigKey: return T("Open {0}", "config.json");
+                case OpenLogKey: return T("Open {0}", "citavi-mcp.log");
+                case OpenFolderKey: return T("Open Data Folder");
+                default: throw new ArgumentOutOfRangeException(nameof(key), key, null);
+            }
+        }
+
         private static readonly (string Getter, string BarEnum, string MenuEnum)[] Workspaces =
         {
             ("GetReferenceEditorCommandbar", "SwissAcademic.Citavi.Shell.MainFormReferenceEditorCommandbarId", "SwissAcademic.Citavi.Shell.MainFormReferenceEditorCommandbarMenuId"),
@@ -50,6 +74,7 @@ namespace CitaviMcp.AddOn
             if (mainForm == null) return;
             try
             {
+                UiText.Refresh();
                 var manager = Cv.Call(mainForm, "GetMainCommandbarManager");
                 if (manager == null) return;
 
@@ -81,27 +106,27 @@ namespace CitaviMcp.AddOn
                         SetProp(sub, "HasSeparator", true);
                         ApplyIcon(sub, citaviIcon, imageAndTextStyle);
 
-                        AddButton(sub, StatusKey, "Status...", imageAndTextStyle, MenuIcons.Status());
-                        AddButton(sub, CopyUrlKey, "Copy MCP URL", imageAndTextStyle, MenuIcons.CopyUrl());
+                        AddButton(sub, StatusKey, Label(StatusKey), imageAndTextStyle, MenuIcons.Status());
+                        AddButton(sub, CopyUrlKey, Label(CopyUrlKey), imageAndTextStyle, MenuIcons.CopyUrl());
 
-                        var ftSub = Cv.Call(sub, "AddCommandbarMenu", FulltextMenuKey, "Fulltext Index", imageAndTextStyle, MenuIcons.FulltextIndex());
+                        var ftSub = Cv.Call(sub, "AddCommandbarMenu", FulltextMenuKey, Label(FulltextMenuKey), imageAndTextStyle, MenuIcons.FulltextIndex());
                         if (ftSub != null)
                         {
                             SetProp(ftSub, "HasSeparator", true);
                             ApplyIcon(ftSub, MenuIcons.FulltextIndex(), imageAndTextStyle);
 
-                            AddButton(ftSub, SearchFulltextKey, "Search Fulltext...", imageAndTextStyle, MenuIcons.FulltextIndex());
-                            var indexSelectedBtn = AddButton(ftSub, IndexSelectedKey, "Index Selected Reference(s)", imageAndTextStyle, MenuIcons.IndexSelected());
+                            AddButton(ftSub, SearchFulltextKey, Label(SearchFulltextKey), imageAndTextStyle, MenuIcons.FulltextIndex());
+                            var indexSelectedBtn = AddButton(ftSub, IndexSelectedKey, Label(IndexSelectedKey), imageAndTextStyle, MenuIcons.IndexSelected());
                             SetProp(indexSelectedBtn, "HasSeparator", true);
-                            AddButton(ftSub, IndexFilteredKey, "Index Filtered References", imageAndTextStyle, MenuIcons.IndexFiltered());
+                            AddButton(ftSub, IndexFilteredKey, Label(IndexFilteredKey), imageAndTextStyle, MenuIcons.IndexFiltered());
 
-                            var updBtn = AddButton(ftSub, IndexUpdateKey, "Update Index (Incremental)", imageAndTextStyle, MenuIcons.IndexUpdate());
+                            var updBtn = AddButton(ftSub, IndexUpdateKey, Label(IndexUpdateKey), imageAndTextStyle, MenuIcons.IndexUpdate());
                             SetProp(updBtn, "HasSeparator", true);
-                            AddButton(ftSub, IndexRebuildKey, "Rebuild Full Index...", imageAndTextStyle, MenuIcons.IndexRebuild());
+                            AddButton(ftSub, IndexRebuildKey, Label(IndexRebuildKey), imageAndTextStyle, MenuIcons.IndexRebuild());
 
-                            var stBtn = AddButton(ftSub, IndexStatusKey, "Index Status / Progress...", imageAndTextStyle, MenuIcons.Status());
+                            var stBtn = AddButton(ftSub, IndexStatusKey, Label(IndexStatusKey), imageAndTextStyle, MenuIcons.Status());
                             SetProp(stBtn, "HasSeparator", true);
-                            AddButton(ftSub, IndexClearKey, "Clear Local Index...", imageAndTextStyle, MenuIcons.IndexClear());
+                            AddButton(ftSub, IndexClearKey, Label(IndexClearKey), imageAndTextStyle, MenuIcons.IndexClear());
                         }
 
                         for (var i = 0; i < clients.Count; i++)
@@ -111,10 +136,10 @@ namespace CitaviMcp.AddOn
                             if (i == 0) SetProp(btn, "HasSeparator", true);
                         }
 
-                        var cfgBtn = AddButton(sub, OpenConfigKey, "Open config.json", imageAndTextStyle, MenuIcons.Config());
+                        var cfgBtn = AddButton(sub, OpenConfigKey, Label(OpenConfigKey), imageAndTextStyle, MenuIcons.Config());
                         SetProp(cfgBtn, "HasSeparator", true);
-                        AddButton(sub, OpenLogKey, "Open citavi-mcp.log", imageAndTextStyle, MenuIcons.Log());
-                        AddButton(sub, OpenFolderKey, "Open Data Folder", imageAndTextStyle, MenuIcons.Folder());
+                        AddButton(sub, OpenLogKey, Label(OpenLogKey), imageAndTextStyle, MenuIcons.Log());
+                        AddButton(sub, OpenFolderKey, Label(OpenFolderKey), imageAndTextStyle, MenuIcons.Folder());
 
                         attached++;
                     }
@@ -194,14 +219,14 @@ namespace CitaviMcp.AddOn
                 var icon = MenuIcons.FulltextIndex();
                 if (anchorIdx >= 0)
                 {
-                    var btn = Cv.Call(toolbarBar, "InsertCommandbarButton", anchorIdx + 1, ToolbarSearchFulltextKey, "Fulltext Search", imageAndTextStyle, icon);
+                    var btn = Cv.Call(toolbarBar, "InsertCommandbarButton", anchorIdx + 1, ToolbarSearchFulltextKey, Label(ToolbarSearchFulltextKey), imageAndTextStyle, icon);
                     ApplyIcon(btn, icon, imageAndTextStyle);
                     SetProp(btn, "HasSeparator", false);
                     BridgeLog.Write($"Toolbar Fulltext Search button inserted at index {anchorIdx + 1} (after {anchorKey})");
                 }
                 else
                 {
-                    var btn = AddButton(toolbarBar, ToolbarSearchFulltextKey, "Fulltext Search", imageAndTextStyle, icon);
+                    var btn = AddButton(toolbarBar, ToolbarSearchFulltextKey, Label(ToolbarSearchFulltextKey), imageAndTextStyle, icon);
                     SetProp(btn, "HasSeparator", true);
                     BridgeLog.Write("Toolbar Fulltext Search button appended (SearchOnline anchor not found)");
                 }
@@ -210,6 +235,56 @@ namespace CitaviMcp.AddOn
             {
                 BridgeLog.Write("Toolbar Fulltext Search attach failed: " + ex);
             }
+        }
+
+        /// <summary>Puts the current language on the entries of one window. Entries not there yet are skipped.</summary>
+        public static void Relabel(Form mainForm)
+        {
+            var topKeys = new[] { StatusKey, CopyUrlKey, OpenConfigKey, OpenLogKey, OpenFolderKey };
+            var fulltextKeys = new[] { SearchFulltextKey, IndexSelectedKey, IndexFilteredKey, IndexUpdateKey, IndexRebuildKey, IndexStatusKey, IndexClearKey };
+            List<KeyValuePair<string, McpClientInfo>> clients;
+            lock (Clients) clients = Clients.ToList();
+
+            foreach (var sub in Submenus(mainForm))
+            {
+                foreach (var key in topKeys) SetLabel(sub, key, Label(key));
+                foreach (var c in clients) SetLabel(sub, c.Key, ClientLabel(c.Value));
+                var fulltext = TryCall(sub, "GetCommandbarMenu", FulltextMenuKey);
+                SetProp(fulltext, "Text", Label(FulltextMenuKey));
+                foreach (var key in fulltextKeys) SetLabel(fulltext, key, Label(key));
+            }
+
+            var manager = TryCall(mainForm, "GetMainCommandbarManager");
+            var barType = Cv.FindType("SwissAcademic.Citavi.Shell.MainFormReferenceEditorCommandbarId");
+            if (manager == null || barType == null) return;
+            SetLabel(TryCall(manager, "GetReferenceEditorCommandbar", Enum.Parse(barType, "Toolbar")), ToolbarSearchFulltextKey, Label(ToolbarSearchFulltextKey));
+        }
+
+        private static void SetLabel(object menu, string key, string label) =>
+            SetProp(TryCall(menu, "GetCommandbarButton", key), "Text", label);
+
+        private static object TryCall(object target, string method, params object[] args)
+        {
+            try { return target == null ? null : Cv.Call(target, method, args); }
+            catch { return null; } // not in this window or workspace
+        }
+
+        /// <summary>The "Citavi MCP" submenu of each workspace of one window.</summary>
+        private static List<object> Submenus(Form mainForm)
+        {
+            var found = new List<object>();
+            var manager = TryCall(mainForm, "GetMainCommandbarManager");
+            if (manager == null) return found;
+            foreach (var ws in Workspaces)
+            {
+                var barType = Cv.FindType(ws.BarEnum);
+                var menuType = Cv.FindType(ws.MenuEnum);
+                if (barType == null || menuType == null) continue;
+                var bar = TryCall(manager, ws.Getter, Enum.Parse(barType, "Menu"));
+                var sub = TryCall(TryCall(bar, "GetCommandbarMenu", Enum.Parse(menuType, "Tools")), "GetCommandbarMenu", MenuKey);
+                if (sub != null) found.Add(sub);
+            }
+            return found;
         }
 
         public static bool HandleCommand(Form mainForm, string key)
@@ -258,7 +333,7 @@ namespace CitaviMcp.AddOn
                     if (File.Exists(BridgeLog.LogFilePath))
                         OpenShell(mainForm, BridgeLog.LogFilePath);
                     else
-                        MessageBox.Show(mainForm, "No log file exists yet:\n" + BridgeLog.LogFilePath,
+                        MessageBox.Show(mainForm, T("No log file exists yet:\n{0}", BridgeLog.LogFilePath),
                             "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return true;
                 case OpenFolderKey:
@@ -286,14 +361,13 @@ namespace CitaviMcp.AddOn
                     client.Install(exe);
                     RefreshClientLabel(mainForm, client);
                     MessageBox.Show(mainForm,
-                        $"Added Citavi MCP to {client.DisplayName}.\n\nConfig: {client.ConfigPath}\n\nRestart {client.DisplayName} to activate.",
+                        T("Added Citavi MCP to {0}.\n\nConfig: {1}\n\nRestart {0} to activate.", client.DisplayName, client.ConfigPath),
                         "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
                 var choice = MessageBox.Show(mainForm,
-                    $"Citavi MCP is already configured in {client.DisplayName}.\n\nConfig: {client.ConfigPath}\n\n" +
-                    $"Yes = Update configuration\nNo = Remove from {client.DisplayName}\nCancel = Do nothing",
+                    T("Citavi MCP is already configured in {0}.\n\nConfig: {1}\n\nYes = Update configuration\nNo = Remove from {0}\nCancel = Do nothing", client.DisplayName, client.ConfigPath),
                     "Citavi MCP", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
 
                 if (choice == DialogResult.Yes)
@@ -303,7 +377,7 @@ namespace CitaviMcp.AddOn
                     client.Install(exe);
                     RefreshClientLabel(mainForm, client);
                     MessageBox.Show(mainForm,
-                        $"Updated Citavi MCP in {client.DisplayName}.\n\nConfig: {client.ConfigPath}\n\nRestart {client.DisplayName} to apply.",
+                        T("Updated Citavi MCP in {0}.\n\nConfig: {1}\n\nRestart {0} to apply.", client.DisplayName, client.ConfigPath),
                         "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
                 else if (choice == DialogResult.No)
@@ -311,7 +385,7 @@ namespace CitaviMcp.AddOn
                     client.Remove();
                     RefreshClientLabel(mainForm, client);
                     MessageBox.Show(mainForm,
-                        $"Removed Citavi MCP from {client.DisplayName}.\n\nRestart {client.DisplayName} to apply.",
+                        T("Removed Citavi MCP from {0}.\n\nRestart {0} to apply.", client.DisplayName),
                         "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
             }
@@ -319,7 +393,7 @@ namespace CitaviMcp.AddOn
             {
                 BridgeLog.Write($"Client integration ({client.Id}) failed: {ex}");
                 MessageBox.Show(mainForm,
-                    $"Could not update {client.DisplayName}:\n{ex.Message}",
+                    T("Could not update {0}:\n{1}", client.DisplayName, ex.Message),
                     "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
@@ -329,8 +403,7 @@ namespace CitaviMcp.AddOn
             var exe = ClientIntegrations.FindStdioExe();
             if (exe != null) return exe;
             MessageBox.Show(owner,
-                "citavi-mcp.exe was not found next to CitaviMcp.AddOn.dll.\n\n" +
-                "Please place citavi-mcp.exe in Citavi's AddOns folder alongside CitaviMcp.AddOn.dll.",
+                T("citavi-mcp.exe was not found next to CitaviMcp.AddOn.dll.\n\nPlease place citavi-mcp.exe in Citavi's AddOns folder alongside CitaviMcp.AddOn.dll."),
                 "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return null;
         }
@@ -343,38 +416,12 @@ namespace CitaviMcp.AddOn
             if (mainForm != null && !forms.Contains(mainForm)) forms.Add(mainForm);
 
             foreach (var form in forms)
-            {
-                try
-                {
-                    var manager = Cv.Call(form, "GetMainCommandbarManager");
-                    if (manager == null) continue;
-                    foreach (var ws in Workspaces)
-                    {
-                        try
-                        {
-                            var barId = Enum.Parse(Cv.RequireType(ws.BarEnum), "Menu");
-                            var menuId = Enum.Parse(Cv.RequireType(ws.MenuEnum), "Tools");
-                            var bar = Cv.Call(manager, ws.Getter, barId);
-                            var toolsMenu = Cv.Call(bar, "GetCommandbarMenu", menuId);
-                            var sub = Cv.Call(toolsMenu, "GetCommandbarMenu", MenuKey);
-                            var btn = Cv.Call(sub, "GetCommandbarButton", key);
-                            SetProp(btn, "Text", label);
-                        }
-                        catch
-                        {
-                            // Ignore missing workspace.
-                        }
-                    }
-                }
-                catch
-                {
-                    // Ignore non-main forms.
-                }
-            }
+                foreach (var sub in Submenus(form))
+                    SetLabel(sub, key, label);
         }
 
         private static string ClientLabel(McpClientInfo client) =>
-            client.IsConfigured ? "\u2713 " + client.DisplayName : "Add to " + client.DisplayName;
+            client.IsConfigured ? "\u2713 " + client.DisplayName : T("Add to {0}", client.DisplayName);
 
         private static void ShowStatus(Form owner)
         {
@@ -383,15 +430,15 @@ namespace CitaviMcp.AddOn
             var projectName = GetProjectName(owner);
             var ftLine = GetFulltextSummaryLine(projectName);
             var status = server != null
-                ? $"Running\nMCP endpoint: http://127.0.0.1:{server.Port}/mcp\nRPC endpoint: http://127.0.0.1:{server.Port}/rpc\n" +
-                  $"Mode: {(server.ReadOnly ? "Read-only" : "Read-write")}\nRegistered MCP tools: {server.ToolCount}\n{ftLine}"
-                : "Not running" + (string.IsNullOrEmpty(Bootstrap.LastError) ? "" : $"\nError: {Bootstrap.LastError}");
+                ? T("Status: Running\nMCP endpoint: {0}\nRPC endpoint: {1}\nMode: {2}\nRegistered MCP tools: {3}",
+                      $"http://127.0.0.1:{server.Port}/mcp", $"http://127.0.0.1:{server.Port}/rpc",
+                      server.ReadOnly ? T("Read-only") : T("Read-write"), server.ToolCount) + "\n" + ftLine
+                : T("Status: Not running") + (string.IsNullOrEmpty(Bootstrap.LastError) ? "" : "\n" + T("Error: {0}", Bootstrap.LastError));
 
             var text = $"Citavi MCP v{version}\n" +
                        "github.com/osmndrmz/citavi-mcp\n\n" +
-                       $"Status: {status}\n\n" +
-                       $"Config: {BridgeConfig.FilePath}\n" +
-                       $"Log: {BridgeLog.LogFilePath}";
+                       status + "\n\n" +
+                       T("Config: {0}\nLog: {1}", BridgeConfig.FilePath, BridgeLog.LogFilePath);
 
             var logo = MenuIcons.CitaviMcpLarge(64);
             using (var dlg = new Form())
@@ -418,7 +465,7 @@ namespace CitaviMcp.AddOn
                 lbl.Location = new Point(100, 20);
                 lbl.Text = text;
 
-                okBtn.Text = "OK";
+                okBtn.Text = T("OK");
                 okBtn.DialogResult = DialogResult.OK;
                 okBtn.Size = new Size(80, 28);
 
@@ -456,15 +503,15 @@ namespace CitaviMcp.AddOn
             if (ids.Count == 0)
             {
                 MessageBox.Show(mainForm,
-                    "No reference is currently selected.\n\nSelect one or more references (or a knowledge item linked to a reference) and try again.",
-                    "Citavi MCP — Fulltext Index", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    T("No reference is currently selected.\n\nSelect one or more references (or a knowledge item linked to a reference) and try again."),
+                    "Citavi MCP — " + T("Fulltext Index"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             FulltextIndexDialog.ShowAndStart(
                 mainForm,
                 projectName,
-                $"Indexing {ids.Count} selected reference(s)...",
+                T("Indexing {0} selected reference(s)...", ids.Count),
                 () => IndexProcessClient.PostJson("/index/build", new
                 {
                     project = projectName,
@@ -483,23 +530,23 @@ namespace CitaviMcp.AddOn
             if (ids.Count == 0)
             {
                 MessageBox.Show(mainForm,
-                    "No references are visible in the current filter/view.",
-                    "Citavi MCP — Fulltext Index", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    T("No references are visible in the current filter/view."),
+                    "Citavi MCP — " + T("Fulltext Index"), MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             if (ids.Count > 50)
             {
                 var confirm = MessageBox.Show(mainForm,
-                    $"Index {ids.Count} filtered references in '{projectName}'?\n\nUnchanged references already in the index will be reused.",
-                    "Citavi MCP — Fulltext Index", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    T("Index {0} filtered references in '{1}'?\n\nUnchanged references already in the index will be reused.", ids.Count, projectName),
+                    "Citavi MCP — " + T("Fulltext Index"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (confirm != DialogResult.Yes) return;
             }
 
             FulltextIndexDialog.ShowAndStart(
                 mainForm,
                 projectName,
-                $"Indexing {ids.Count} filtered reference(s)...",
+                T("Indexing {0} filtered reference(s)...", ids.Count),
                 () => IndexProcessClient.PostJson("/index/build", new
                 {
                     project = projectName,
@@ -517,7 +564,7 @@ namespace CitaviMcp.AddOn
             FulltextIndexDialog.ShowAndStart(
                 mainForm,
                 projectName,
-                "Starting incremental fulltext index update...",
+                T("Starting incremental index update..."),
                 () => IndexProcessClient.PostJson("/index/build", new
                 {
                     project = projectName,
@@ -532,15 +579,14 @@ namespace CitaviMcp.AddOn
             if (projectName == null) return;
 
             var confirm = MessageBox.Show(mainForm,
-                $"Rebuild the entire local fulltext index for '{projectName}' from scratch?\n\n" +
-                "This re-extracts all local PDFs and sidecars; your Citavi project itself is not modified.",
-                "Citavi MCP — Rebuild Fulltext Index", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                T("Rebuild the entire local fulltext index for '{0}' from scratch?\n\nThis re-extracts all local PDFs and sidecars; your Citavi project itself is not modified.", projectName),
+                "Citavi MCP — " + T("Rebuild Fulltext Index"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm != DialogResult.Yes) return;
 
             FulltextIndexDialog.ShowAndStart(
                 mainForm,
                 projectName,
-                "Rebuilding fulltext index from scratch...",
+                T("Rebuilding fulltext index from scratch..."),
                 () => IndexProcessClient.PostJson("/index/build", new
                 {
                     project = projectName,
@@ -568,9 +614,8 @@ namespace CitaviMcp.AddOn
             if (projectName == null) return;
 
             var confirm = MessageBox.Show(mainForm,
-                $"Delete the local fulltext index for '{projectName}'?\n\n" +
-                "Your Citavi project, PDFs, and sidecar files will NOT be touched.",
-                "Citavi MCP — Clear Local Index", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                T("Delete the local fulltext index for '{0}'?\n\nYour Citavi project, PDFs, and sidecar files will NOT be touched.", projectName),
+                "Citavi MCP — " + T("Clear Local Index"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (confirm != DialogResult.Yes) return;
 
             Task.Run(() =>
@@ -580,19 +625,19 @@ namespace CitaviMcp.AddOn
                 try
                 {
                     IndexProcessClient.PostJson("/index/clear", new { project = projectName });
-                    msg = $"Cleared the local fulltext index for '{projectName}'.";
+                    msg = T("Cleared the local fulltext index for '{0}'.", projectName);
                     icon = MessageBoxIcon.Information;
                 }
                 catch (Exception ex)
                 {
-                    msg = "Could not clear local index:\n" + ex.GetBaseException().Message;
+                    msg = T("Could not clear local index:\n{0}", ex.GetBaseException().Message);
                     icon = MessageBoxIcon.Warning;
                 }
 
                 if (mainForm != null && !mainForm.IsDisposed && mainForm.IsHandleCreated)
                 {
                     mainForm.BeginInvoke((Action)(() =>
-                        MessageBox.Show(mainForm, msg, "Citavi MCP — Fulltext Index", MessageBoxButtons.OK, icon)));
+                        MessageBox.Show(mainForm, msg, "Citavi MCP — " + T("Fulltext Index"), MessageBoxButtons.OK, icon)));
                 }
             });
         }
@@ -614,7 +659,7 @@ namespace CitaviMcp.AddOn
         {
             var name = GetProjectName(mainForm);
             if (!string.IsNullOrWhiteSpace(name)) return name;
-            MessageBox.Show(mainForm, "Open a Citavi project first.", "Citavi MCP — Fulltext Index",
+            MessageBox.Show(mainForm, T("Open a Citavi project first."), "Citavi MCP — " + T("Fulltext Index"),
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return null;
         }
@@ -673,7 +718,7 @@ namespace CitaviMcp.AddOn
         private static string GetFulltextSummaryLine(string projectName)
         {
             if (string.IsNullOrWhiteSpace(projectName))
-                return "Fulltext index: (no project open)";
+                return T("Fulltext index: (no project open)");
 
             var status = IndexProcessClient.TryPostJsonIfRunning("/index/status", new
             {
@@ -690,21 +735,21 @@ namespace CitaviMcp.AddOn
                     var proc = (int?)build["processedReferences"] ?? 0;
                     var tot = (int?)build["totalReferences"] ?? 0;
                     var chunks = (int?)build["totalChunks"] ?? 0;
-                    return $"Fulltext index: building ({proc}/{tot}, {chunks} chunks)";
+                    return T("Fulltext index: building ({0}/{1}, {2} passages)", proc, tot, chunks);
                 }
                 if ((bool?)status["exists"] == true)
                 {
                     var idx = (int?)status["indexedReferences"] ?? 0;
                     var tot = (int?)status["totalReferences"] ?? 0;
                     var chunks = (int?)status["totalChunks"] ?? 0;
-                    return $"Fulltext index: {idx} / {tot} indexed ({chunks} chunks)";
+                    return T("Fulltext index: {0} / {1} indexed ({2} passages)", idx, tot, chunks);
                 }
-                return "Fulltext index: not built yet";
+                return T("Fulltext index: not built yet");
             }
 
             return IndexStore.Exists(projectName)
-                ? "Fulltext index: cached on disk (open Index Status for details)"
-                : "Fulltext index: not built yet";
+                ? T("Fulltext index: cached on disk (open Index Status for details)")
+                : T("Fulltext index: not built yet");
         }
 
         private static void CopyMcpUrl(IWin32Window owner)
@@ -712,7 +757,7 @@ namespace CitaviMcp.AddOn
             var port = Bootstrap.Server?.Port ?? BridgeConfig.Current?.Port ?? BridgeConfig.DefaultPort;
             var url = $"http://127.0.0.1:{port}/mcp";
             Clipboard.SetText(url);
-            MessageBox.Show(owner, "Copied to clipboard:\n" + url, "Citavi MCP",
+            MessageBox.Show(owner, T("Copied to clipboard:\n{0}", url), "Citavi MCP",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
@@ -724,7 +769,7 @@ namespace CitaviMcp.AddOn
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, $"Could not open '{path}':\n{ex.Message}", "Citavi MCP",
+                MessageBox.Show(owner, T("Could not open '{0}':\n{1}", path, ex.Message), "Citavi MCP",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }

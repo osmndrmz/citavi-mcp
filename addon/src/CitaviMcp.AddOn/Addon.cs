@@ -6,6 +6,7 @@ using System.Threading;
 using System.Windows.Forms;
 using SwissAcademic.Citavi.Shell;
 using SwissAcademic.Controls;
+using static CitaviMcp.AddOn.UiText;
 
 // Required by Citavi 6: CitaviAddOn.get_Id() indexes GetCustomAttributes(typeof(GuidAttribute))[0]
 // whenever AssemblyFileVersionAttribute is present; without it, ScanPrivateAddOns() throws
@@ -34,6 +35,16 @@ namespace CitaviMcp.AddOn
             Bootstrap.Track(mainForm);
             Bootstrap.Start("project window loaded");
             ToolsMenu.Attach(mainForm);
+        }
+
+        /// <summary>Citavi's interface language was switched while the window is open.</summary>
+        public override void OnLocalizing(MainForm mainForm)
+        {
+            base.OnLocalizing(mainForm);
+            var before = UiText.Language;
+            UiText.Refresh();
+            ToolsMenu.Relabel(mainForm);
+            if (UiText.Language != before) SearchTab.Relabel();
         }
 
         public override void OnApplicationIdle(MainForm mainForm)
@@ -122,7 +133,7 @@ namespace CitaviMcp.AddOn
         {
             lock (Sync)
             {
-                if (_server != null) return $"Citavi MCP is already running (port {_server.Port}).";
+                if (_server != null) return T("Citavi MCP is already running (port {0}).", _server.Port);
                 try
                 {
                     Ui.CaptureContext();
@@ -134,14 +145,13 @@ namespace CitaviMcp.AddOn
                     Application.ApplicationExit += (s, e) => _server?.Stop();
                     BridgeLog.Write($"citavi-mcp started ({reason}), version {typeof(Bootstrap).Assembly.GetName().Version}");
                     AutoOpen.Schedule(config);
-                    return $"citavi-mcp started (port {config.Port}).";
+                    return T("Citavi MCP started (port {0}).", config.Port);
                 }
                 catch (Exception ex)
                 {
                     LastError = ex.Message;
                     BridgeLog.Write("citavi-mcp start failed: " + ex);
-                    var message = "Citavi MCP could not be started:\n\n" + ex.Message +
-                                  "\n\nDetails: " + BridgeLog.LogFilePath;
+                    var message = T("Citavi MCP could not be started:\n\n{0}\n\nDetails: {1}", ex.Message, BridgeLog.LogFilePath);
                     if (errorOwner != null)
                         MessageBox.Show(errorOwner, message, "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return message;

@@ -12,6 +12,12 @@ Under **Tools > Citavi MCP** in any Citavi project window:
 - **Open config.json / citavi-mcp.log / Data folder:** Quick access to settings in `%APPDATA%\citavi-mcp\config.json` (see [Configuration](#configuration-configjson) below) and diagnostics.
 - **Detected AI Clients:** One-click **Add**, **Update**, or **Remove** for Claude Desktop, Claude Code, Antigravity, Gemini CLI, OpenAI Codex, Cursor, VS Code, and Windsurf.
 
+## Language of the screens
+
+The menu, the search tab, the index window and all messages use the language of Citavi's interface and follow it when you switch. Languages without a translation show English. MCP tool names, descriptions and errors stay English, because AI clients read them; you can talk to your AI client in any language.
+
+To add a language, copy `addon/src/CitaviMcp.AddOn/Languages/de.json` to `<two-letter code>.json` and translate the values. The unit tests report missing texts and lost placeholders.
+
 ---
 
 ## Configuration (`config.json`)
@@ -32,6 +38,7 @@ The add-on creates `%APPDATA%\citavi-mcp\config.json` on first run with minimal 
 | `highlightColors` | — | Per-type PDF highlight `#RRGGBB` colors: keys `direct`, `indirect`, `summary`, `comment`. |
 | `autoOpenProjects` | — | Array of project names from Citavi's start window to open automatically on startup. |
 | `fulltextFolder` | — | Optional folder with external fulltext sidecar `.txt` files (`docs/FULLTEXT-SIDECAR.md`). |
+| `language` | `"auto"` | Language of the add-on's own screens: `"auto"` (that of Citavi's interface) or `"en"`, `"tr"`, `"de"`, `"fr"`, `"it"`, `"es"`, `"pt"`, `"pl"` (requires Citavi restart). |
 | `embeddings` | `"local"` | Semantic search service: `"local"` (this computer only), `"endpoint"` (a remote API is allowed), or `"off"`. See [Semantic search](#semantic-search). |
 | `embeddingUrl` | `http://127.0.0.1:11434/v1` | Base address of an OpenAI-compatible embeddings API. The default is Ollama. |
 | `embeddingModel` | `bge-m3` | Embedding model name. Required for `"endpoint"`. |

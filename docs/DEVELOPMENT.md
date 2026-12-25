@@ -49,6 +49,7 @@ dotnet build addon/src/CitaviMcp.Stdio -c Release
 | `addon/src/CitaviMcp.AddOn/Mcp/Logic/*.cs` | Pure C# domain logic (`Citability`, `Crossref`, `BibIo`, `ProjectMerge`) |
 | `addon/src/CitaviMcp.AddOn/ToolsMenu.cs` & `ClientIntegrations.cs` | **Tools > Citavi MCP** menu & AI client auto-configuration |
 | `addon/src/CitaviMcp.AddOn/MenuIcons.cs` & `Assets/Icons/` | Embedded PNG/SVG icons for Citavi menus and MCP `serverInfo.icons` |
+| `addon/src/CitaviMcp.AddOn/UiText.cs` & `Languages/*.json` | Translations of the add-on's screens. Write new screen texts as `T("English text {0}", value)` and add the English text with its translation to every file |
 | `addon/src/CitaviMcp.Stdio/Program.cs` | Standalone zero-dependency `citavi-mcp.exe` stdio-to-HTTP shim |
 | `addon/tests/CitaviMcp.AddOn.Tests/` | Zero-dependency C# unit tests covering tool catalog, MCP protocol, logic modules, and client config editing |
 

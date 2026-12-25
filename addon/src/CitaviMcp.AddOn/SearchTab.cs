@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
+using static CitaviMcp.AddOn.UiText;
 
 namespace CitaviMcp.AddOn
 {
@@ -29,8 +30,15 @@ namespace CitaviMcp.AddOn
         private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
         private const int CheckEveryMs = 250;
 
-        private static readonly ConditionalWeakTable<Form, object> Seen = new ConditionalWeakTable<Form, object>();
+        private static readonly ConditionalWeakTable<Form, Attached> Seen = new ConditionalWeakTable<Form, Attached>();
         private static int _lastCheck;
+
+        /// <summary>What was added to one search window; empty when that failed.</summary>
+        private sealed class Attached
+        {
+            public object Tab;
+            public Content Content;
+        }
 
         /// <summary>Called on Citavi's UI thread whenever it becomes idle.</summary>
         public static void OnIdle()
@@ -100,18 +108,18 @@ namespace CitaviMcp.AddOn
         {
             BridgeLog.Write("Fulltext tab not opened: " + ex);
             MessageBox.Show(mainForm,
-                UiText.T("The fulltext search could not be opened in Citavi's search window: ", "Tam metin araması Citavi'nin arama penceresinde açılamadı: ")
-                + ex.GetBaseException().Message, "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                T("The fulltext search could not be opened in Citavi's search window: {0}", ex.GetBaseException().Message), "Citavi MCP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         /// <summary>One attempt per window, also when it fails.</summary>
         private static void AttachOnce(Form searchForm)
         {
             if (Seen.TryGetValue(searchForm, out _)) return;
-            Seen.Add(searchForm, null);
+            var attached = new Attached();
+            Seen.Add(searchForm, attached);
             try
             {
-                Attach(searchForm);
+                Attach(searchForm, attached);
                 BridgeLog.Write("Fulltext tab added to Citavi's search window");
             }
             catch (Exception ex)
@@ -120,7 +128,25 @@ namespace CitaviMcp.AddOn
             }
         }
 
-        private static void Attach(Form searchForm)
+        /// <summary>Shows open search windows in the current language after Citavi's was switched.</summary>
+        public static void Relabel()
+        {
+            foreach (var form in Ui.OpenForms())
+            {
+                if (form.IsDisposed || !Seen.TryGetValue(form, out var attached) || attached.Content == null) continue;
+                try
+                {
+                    attached.Tab.GetType().GetProperty("Text").SetValue(attached.Tab, Title(), null);
+                    attached.Content.Rebuild();
+                }
+                catch (Exception ex)
+                {
+                    BridgeLog.Write("Fulltext tab not relabelled: " + ex.GetBaseException().Message);
+                }
+            }
+        }
+
+        private static void Attach(Form searchForm, Attached attached)
         {
             var mainForm = MainFormOf(searchForm) ?? throw new InvalidOperationException("No project window belongs to the search window.");
             var tabControl = Field(searchForm, "mainTabControl") as Control
@@ -151,6 +177,8 @@ namespace CitaviMcp.AddOn
                 changed.AddEventHandler(tabControl, Delegate.CreateDelegate(changed.EventHandlerType, content, typeof(Content).GetMethod(nameof(Content.OnSelectedTabChanged))));
                 content.TakeShortcuts(Field(searchForm, "toolbarsManager"));
                 if (!ReferenceEquals(selected.GetValue(tabControl, null), selectedBefore)) selected.SetValue(tabControl, selectedBefore, null);
+                attached.Tab = tab;
+                attached.Content = content;
             }
             catch
             {
@@ -281,6 +309,29 @@ namespace CitaviMcp.AddOn
             {
                 PutResultButtonsAway(true);
                 // Built when first shown, so that Citavi's own search opens as fast as before.
+                ShowScreen();
+                SetToolbarsEnabled(false);
+                if (_searchForm.AcceptButton != null) _citaviAcceptButton = _searchForm.AcceptButton;
+                _searchForm.AcceptButton = null; // Enter searches in our screen, not in Citavi's quick search
+                _searchForm.BeginInvoke((Action)(() =>
+                {
+                    if (_screen != null && !_screen.IsDisposed && IsSelected) _screen.FocusQuery();
+                }));
+            }
+
+            /// <summary>Builds the search screen anew in the current language. Results on it are gone.</summary>
+            public void Rebuild()
+            {
+                if (_screen == null) return;
+                var old = _screen;
+                _screen = null;
+                _page.Controls.Remove(old);
+                old.Dispose();
+                if (IsSelected) ShowScreen();
+            }
+
+            private void ShowScreen()
+            {
                 if (_screen == null)
                 {
                     _screen = FulltextSearchDialog.Create(_mainForm, Projects.NameOf(_mainForm));
@@ -288,13 +339,6 @@ namespace CitaviMcp.AddOn
                     _screen.Show();
                 }
                 _screen.BringToFront();
-                SetToolbarsEnabled(false);
-                if (_searchForm.AcceptButton != null) _citaviAcceptButton = _searchForm.AcceptButton;
-                _searchForm.AcceptButton = null; // Enter searches in our screen, not in Citavi's quick search
-                _searchForm.BeginInvoke((Action)(() =>
-                {
-                    if (!_screen.IsDisposed && IsSelected) _screen.FocusQuery();
-                }));
             }
 
             private void Leave()
@@ -326,6 +370,6 @@ namespace CitaviMcp.AddOn
             return null;
         }
 
-        private static string Title() => UiText.T("Fulltext / Semantic", "Tam metin / Anlamsal");
+        private static string Title() => T("Fulltext / Semantic");
     }
 }
