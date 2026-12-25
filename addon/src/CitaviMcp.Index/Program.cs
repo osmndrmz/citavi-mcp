@@ -216,10 +216,17 @@ namespace CitaviMcp.Index
                 Category = GetStr(req, "category"),
                 ReferenceIds = GetStrList(req, "referenceIds"),
             };
+            var excludeFiles = GetStrList(req, "excludeFiles");
+            var includeFiles = GetStrList(req, "includeFiles");
+            var filesNamed = excludeFiles.Count > 0 || includeFiles.Count > 0;
+            if (filesNamed && !string.IsNullOrWhiteSpace(options.Category))
+                throw new HttpError(400, "bad_request", "exclude_files and include_files cannot be combined with category.");
 
             if (ActiveBuilds.TryGetValue(project, out var existingJob) &&
                 existingJob.Completion != null && !existingJob.Completion.IsCompleted)
             {
+                if (filesNamed)
+                    throw new HttpError(409, "build_running", "An index build is running. Name the files again when it has finished.");
                 if (semantic) existingJob.Semantic = true;
                 if (waitSeconds > 0) existingJob.Completion.Wait(TimeSpan.FromSeconds(waitSeconds));
                 lock (existingJob.Sync)
@@ -241,6 +248,12 @@ namespace CitaviMcp.Index
                 {
                     var rpc = new AddonRpcClient(_settings.Port, _settings.Token);
                     var manifest = rpc.FetchManifest(project);
+                    if (filesNamed)
+                    {
+                        var affected = ExcludedFiles.Update(manifest, excludeFiles, includeFiles);
+                        options.ReferenceIds = options.ReferenceIds.Union(affected, StringComparer.OrdinalIgnoreCase).ToList();
+                    }
+                    ExcludedFiles.Apply(manifest);
                     var existing = IndexCache.TryGetValue(project, out var cached)
                         ? cached.Data
                         : IndexStore.Load(project);
@@ -335,6 +348,12 @@ namespace CitaviMcp.Index
                 ["sidecarReferences"] = data.References.Count(r => string.Equals(r.TextSource, TextSource.Sidecar, StringComparison.OrdinalIgnoreCase)),
                 ["totalChunks"] = data.Chunks.Count,
                 ["semantic"] = GetSemantic(project)?.StatusJson(),
+                ["excludedFiles"] = ExcludedFiles.Load(project).Select(f => new Dictionary<string, object>
+                {
+                    ["locationId"] = f.LocationId,
+                    ["referenceId"] = f.ReferenceId,
+                    ["fileName"] = f.FileName,
+                }).ToList(),
                 ["build"] = buildJson,
             };
 

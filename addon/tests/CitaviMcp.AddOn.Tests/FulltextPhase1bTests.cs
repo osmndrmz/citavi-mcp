@@ -369,6 +369,69 @@ namespace CitaviMcp.AddOn.Tests
         }
 
         [Fact]
+        public void ExcludedFiles_StayOutOfTheIndexUntilIncludedAgain()
+        {
+            var good = Path.Combine(_tempDir, "Vol1.pdf");
+            var bad = Path.Combine(_tempDir, "Vol2.pdf");
+            File.WriteAllBytes(good, Encoding.UTF8.GetBytes("%PDF-1.4 one"));
+            File.WriteAllBytes(bad, Encoding.UTF8.GetBytes("%PDF-1.4 two"));
+            var baseDir = Path.Combine(_tempDir, "excluded-store");
+            var extractor = new CountingExtractor(new Dictionary<string, IReadOnlyList<PageText>>
+            {
+                [good] = new[] { new PageText(1, "1", "Clean text of the first volume.") },
+                [bad] = new[] { new PageText(1, "1", "Broken text of the second volume.") },
+            });
+
+            // Every build of citavi-index.exe starts from a fresh manifest.
+            ManifestDocument Manifest() => new ManifestDocument
+            {
+                ProjectName = "Excluded Project",
+                References = new List<ManifestReference>
+                {
+                    new ManifestReference
+                    {
+                        Id = "r1",
+                        Title = "Two Volumes",
+                        Attachments = new List<ManifestAttachment>
+                        {
+                            new ManifestAttachment { LocationId = "l1", FileName = "Vol1.pdf", LocalPath = good, Storage = "local", AvailableLocally = true },
+                            new ManifestAttachment { LocationId = "l2", FileName = "Vol2.pdf", LocalPath = bad, Storage = "local", AvailableLocally = true },
+                        },
+                    },
+                },
+            };
+
+            LoadedIndex Build(LoadedIndex existing)
+            {
+                var manifest = Manifest();
+                ExcludedFiles.Apply(manifest, baseDir);
+                return IndexBuilder.Build(manifest, existing, extractor, new IndexBuildOptions(), baseDir, CancellationToken.None).Index;
+            }
+
+            var none = new string[0];
+            var all = Build(null);
+            Assert.Equal(2, all.Chunks.Count);
+
+            var rejected = false;
+            try { ExcludedFiles.Update(Manifest(), new[] { "L2", "unknown" }, none, baseDir); }
+            catch (ArgumentException) { rejected = true; }
+            Assert.True(rejected);
+            Assert.Equal(0, ExcludedFiles.Load("Excluded Project", baseDir).Count);
+
+            Assert.Equal("r1", ExcludedFiles.Update(Manifest(), new[] { "L2" }, none, baseDir)[0]);
+            var partial = Build(all);
+            Assert.Single(partial.Chunks);
+            Assert.Equal("l1", partial.Chunks[0].LocationId);
+
+            IndexStore.Clear("Excluded Project", baseDir);
+            Assert.Equal("Vol2.pdf", ExcludedFiles.Load("Excluded Project", baseDir)[0].FileName);
+            Assert.Single(Build(null).Chunks);
+
+            ExcludedFiles.Update(Manifest(), none, new[] { "l2" }, baseDir);
+            Assert.Equal(2, Build(partial).Chunks.Count);
+        }
+
+        [Fact]
         public void IndexBuilder_ScopedBuildOnEmptyIndex_OnlyIndexesRequestedReferences()
         {
             var pdfPath1 = Path.Combine(_tempDir, "Scoped1.pdf");

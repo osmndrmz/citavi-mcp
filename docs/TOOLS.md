@@ -773,13 +773,15 @@ Builds or incrementally updates the local fulltext search index for the active C
 | `force` | `boolean` | No | `false` | True = rebuild all references even if unchanged |
 | `reference_ids` | `string[]` | No | — | — |
 | `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `exclude_files` | `string[]` | No | — | locationIds (citavi_list_attachments) of files whose text stays out of the index, e.g. volumes with a bad text layer; remembered for later builds. Without reference_ids only the references of these files are built |
+| `include_files` | `string[]` | No | — | locationIds of excluded files to index again |
 | `wait_seconds` | `integer` | No | `10` | Seconds to wait for completion before returning progress Range: 0..300. |
 
 ### `citavi_index_status`
 
 **Mode:** `Read-only`
 
-Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, build progress, and semantic search progress.
+Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, excluded files, build progress, and semantic search progress.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

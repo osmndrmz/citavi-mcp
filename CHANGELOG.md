@@ -18,6 +18,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 - Zero-dependency C# unit test suite (`addon/tests/CitaviMcp.AddOn.Tests`) and PowerShell build/stub/install helpers (`addon/ci-stubs/build-stubs.ps1`, `scripts/check-version.ps1`, `scripts/install-macro.ps1`).
 - Generated [docs/TOOLS.md](docs/TOOLS.md) (all 84 MCP tools with parameters, defaults, enums, and mode badges) and [`scripts/generate-tools-doc.ps1`](scripts/generate-tools-doc.ps1), plus enriched `README.md` tool tables.
 - [ADR 0002](docs/adr/0002-native-csharp-mcp-and-stdio-shim.md) documenting the native C# architecture.
+- `citavi_index_build exclude_files` keeps single attachments of a reference out of the fulltext index, for example volumes whose text layer is bad; `include_files` takes them back. The choice is remembered for later builds, also after `citavi_index_clear`, and `citavi_index_status` lists it as `excludedFiles`.
 
 ### Changed
 - "Open in Citavi" marks every occurrence of the search words on the PDF page, now also in Arabic, scrolls to the one that belongs to the result, and marks the passage itself when it was found by meaning. The passage stays visible in a small search window.

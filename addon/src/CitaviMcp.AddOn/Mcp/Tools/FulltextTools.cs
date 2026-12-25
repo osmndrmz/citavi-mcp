@@ -88,6 +88,8 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                     .Bool("force", "True = rebuild all references even if unchanged", defaultValue: false)
                     .StrArray("reference_ids")
                     .Str("category", Schema.CategoryPathHelp)
+                    .StrArray("exclude_files", "locationIds (citavi_list_attachments) of files whose text stays out of the index, e.g. volumes with a bad text layer; remembered for later builds. Without reference_ids only the references of these files are built")
+                    .StrArray("include_files", "locationIds of excluded files to index again")
                     .Int("wait_seconds", "Seconds to wait for completion before returning progress", min: 0, max: 300, defaultValue: 10),
                 ToolHints.Read,
                 (ctx, a) =>
@@ -101,12 +103,14 @@ namespace CitaviMcp.AddOn.Mcp.Tools
                         semantic = P.Bool(a, "semantic", false),
                         referenceIds = P.OptStrList(a, "reference_ids"),
                         category = P.Str(a, "category"),
+                        excludeFiles = P.OptStrList(a, "exclude_files"),
+                        includeFiles = P.OptStrList(a, "include_files"),
                         waitSeconds,
                     }, Math.Max(30000, (waitSeconds + 15) * 1000));
                 });
 
             r.Add("citavi_index_status",
-                "Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, build progress, and semantic search progress.",
+                "Shows local fulltext index status, coverage, text sources (sidecar vs pdf), diagnostics, excluded files, build progress, and semantic search progress.",
                 Schema.Object()
                     .Str("reference_id", "Optional single reference ID to inspect")
                     .Bool("include_references", "True = list status for every reference", defaultValue: false),
