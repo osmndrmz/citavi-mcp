@@ -35,6 +35,18 @@ namespace CitaviMcp.AddOn.Tests
         }
 
         [Fact]
+        public void Normalizer_AcceptsCodePointsThatAreNoCharacters()
+        {
+            // string.Normalize throws on these under .NET Framework, which made a whole index unreadable.
+            Assert.Equal("a\uFFFDb\uFFFDc\uFFFD", Normalizer.ReplaceInvalid("a\uFFFFb\uD800c\uDC00"));
+            Assert.Equal("\uFFFD\uFFFD\uFFFD", Normalizer.ReplaceInvalid("\uFDD0\uD83F\uDFFF"));
+            Assert.Equal("\uD83D\uDE00 \uFDF2", Normalizer.ReplaceInvalid("\uD83D\uDE00 \uFDF2"));
+
+            Assert.Contains("الضمان", Normalizer.NormalizeForMatching("الضمان \uFFFF \uD83D\uDE00 \uD800"));
+            Assert.Contains("الضمان", Normalizer.CleanForEmbedding("الضمان\uFFFF"));
+        }
+
+        [Fact]
         public void Normalizer_FoldsEnglishTurkishGermanAndArabicConsistently()
         {
             var prev = Thread.CurrentThread.CurrentCulture;

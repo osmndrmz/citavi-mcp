@@ -570,7 +570,7 @@ namespace CitaviMcp.AddOn.Fulltext
 
         private static string StripArabicMarks(string word)
         {
-            var nfkc = word.Normalize(NormalizationForm.FormKC);
+            var nfkc = Normalizer.ToFormKC(word);
             var sb = new StringBuilder(nfkc.Length);
             for (var i = 0; i < nfkc.Length; i++)
             {

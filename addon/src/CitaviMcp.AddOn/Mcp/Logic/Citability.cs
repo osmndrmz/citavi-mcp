@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using CitaviMcp.AddOn.Fulltext;
 using Newtonsoft.Json.Linq;
 
 namespace CitaviMcp.AddOn.Mcp.Logic
@@ -163,7 +164,7 @@ namespace CitaviMcp.AddOn.Mcp.Logic
         private static string Norm(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            s = s.Normalize(NormalizationForm.FormKC);
+            s = Normalizer.ToFormKC(s);
             s = HyphenNewline.Replace(s, "$1$2");
             return MultiSpace.Replace(s, " ").Trim();
         }
@@ -171,7 +172,7 @@ namespace CitaviMcp.AddOn.Mcp.Logic
         private static string Key(string s)
         {
             if (string.IsNullOrEmpty(s)) return "";
-            var nfkc = s.Normalize(NormalizationForm.FormKC);
+            var nfkc = Normalizer.ToFormKC(s);
             var sb = new StringBuilder(nfkc.Length);
             for (var i = 0; i < nfkc.Length; i++)
             {

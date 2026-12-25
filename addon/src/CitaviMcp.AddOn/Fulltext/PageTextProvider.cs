@@ -249,7 +249,7 @@ namespace CitaviMcp.AddOn.Fulltext
                 }
 
                 lastWasSpace = false;
-                var decomposed = c.ToString().Normalize(NormalizationForm.FormKD);
+                var decomposed = Normalizer.ReplaceInvalid(c.ToString()).Normalize(NormalizationForm.FormKD);
                 for (var j = 0; j < decomposed.Length; j++)
                 {
                     var dc = decomposed[j];

@@ -11,7 +11,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>citavi-index</AssemblyName>
     <RootNamespace>CitaviMcp.Index</RootNamespace>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <Authors>Osman Durmaz</Authors>
     <Company>osmndrmz</Company>
     <LangVersion>latest</LangVersion>
