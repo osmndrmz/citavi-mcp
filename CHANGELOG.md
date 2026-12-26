@@ -23,6 +23,7 @@ versioning after [Semantic Versioning](https://semver.org/).
 ### Changed
 - "Open in Citavi" marks every occurrence of the search words on the PDF page, now also in Arabic, scrolls to the one that belongs to the result, and marks the passage itself when it was found by meaning. The passage stays visible in a small search window.
 - Fulltext index: a PDF whose text layer contains code points that are no characters (U+FFFF, unpaired surrogates) no longer makes the build fail and the saved index unreadable.
+- A failing command of the Citavi MCP menu shows its error and writes it to `citavi-mcp.log`. Before, Citavi hid the error and claimed that a command such as `CitaviMcp.Status` does not exist.
 - Errors inside `citavi-index.exe` are written to `citavi-mcp.log` with their stack trace, and an index build no longer changes the lookup tables that running searches use.
 - Fulltext index: body text that merely starts with a word such as "ملحق", and chapter bibliographies in the first half of a source, no longer hide all following pages from the default search. Existing indexes are rebuilt on the next `citavi_index_build`.
 - Fixed `citavi_status` and status dialog to report the true Citavi application version (`citaviVersion`), separate `addonVersion`, and attribution (`Osman Durmaz`), and removed legacy `"bridge"` terminology from UI surfaces.

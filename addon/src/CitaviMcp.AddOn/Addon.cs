@@ -55,9 +55,21 @@ namespace CitaviMcp.AddOn
 
         public override void OnBeforePerformingCommand(MainForm mainForm, BeforePerformingCommandEventArgs e)
         {
-            if (ToolsMenu.HandleCommand(mainForm, e?.Key))
+            try
             {
+                if (ToolsMenu.HandleCommand(mainForm, e?.Key))
+                {
+                    e.Handled = true;
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                // Citavi swallows what an add-on throws here and then reports our key as an unknown command.
                 e.Handled = true;
+                BridgeLog.Write($"Menu command {e.Key} failed: {ex}");
+                MessageBox.Show(mainForm, T("Error: {0}", ex.GetBaseException().Message), "Citavi MCP",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             base.OnBeforePerformingCommand(mainForm, e);
