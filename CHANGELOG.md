@@ -5,6 +5,13 @@ versioning after [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `citavi_set_parent_reference`: puts a chapter or article into its parent work; `citavi_get_reference` reports `parentReference`.
+- `citavi_import_pdf_annotations`: turns highlights and underlines made in other PDF programs into direct quotations linked to the PDF. Dry run by default; existing quotations and passages that break the citation rules are skipped.
+- `citavi_create_backup`: Citavi backup of a local project (database only, not the attached files).
+- `citavi_remove_attachment` (`confirm=true`) and `citavi_rename_attachment`.
+- `citavi_render_references`: references formatted with the project's citation style, without Word.
+
 ## [0.6.6] - 2026-12-29
 
 ### Added

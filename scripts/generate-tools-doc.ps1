@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
     Generates docs\TOOLS.md from CitaviMcp.AddOn.dll via reflection and optionally
-    updates the categorized 84-tool summary tables inside README.md.
+    updates the categorized 99-tool summary tables inside README.md.
 #>
 [CmdletBinding()]
 param(
@@ -113,6 +113,10 @@ $groups = @(
     [ordered]@{
         Title = "Import, Export, Project Merge & API Diagnostics"
         Tools = @("citavi_import_file", "citavi_export_file", "citavi_compare_projects", "citavi_merge_project", "citavi_describe_type", "citavi_find_members", "citavi_inspect_object")
+    },
+    [ordered]@{
+        Title = "Parent Works, Attachment Care, Backup & PDF Markup"
+        Tools = @("citavi_set_parent_reference", "citavi_import_pdf_annotations", "citavi_create_backup", "citavi_remove_attachment", "citavi_rename_attachment", "citavi_render_references")
     }
 )
 

@@ -55,7 +55,7 @@ dotnet build addon/src/CitaviMcp.Stdio -c Release
 | `addon/src/CitaviMcp.AddOn/Serializer.cs` | Citavi objects -> JSON serialization |
 | `addon/src/CitaviMcp.AddOn/Handlers/*.cs` | Citavi object-model handlers (`d.Read(...)` / `d.Write(...)`) |
 | `addon/src/CitaviMcp.AddOn/Mcp/McpServer.cs` | JSON-RPC 2.0 MCP server & session handling |
-| `addon/src/CitaviMcp.AddOn/Mcp/Tools/*.cs` | 84 MCP tool definitions & parameter schemas (regenerate [TOOLS.md](TOOLS.md) + `README.md` with `scripts\generate-tools-doc.ps1 -UpdateReadme` after changes) |
+| `addon/src/CitaviMcp.AddOn/Mcp/Tools/*.cs` | 99 MCP tool definitions & parameter schemas (regenerate [TOOLS.md](TOOLS.md) + `README.md` with `scripts\generate-tools-doc.ps1 -UpdateReadme` after changes) |
 | `addon/src/CitaviMcp.AddOn/Mcp/Logic/*.cs` | Pure C# domain logic (`Citability`, `Crossref`, `BibIo`, `ProjectMerge`) |
 | `addon/src/CitaviMcp.AddOn/ToolsMenu.cs` & `ClientIntegrations.cs` | **Tools > Citavi MCP** menu & AI client auto-configuration |
 | `addon/src/CitaviMcp.AddOn/MenuIcons.cs` & `Assets/Icons/` | Embedded PNG/SVG icons for Citavi menus and MCP `serverInfo.icons` |

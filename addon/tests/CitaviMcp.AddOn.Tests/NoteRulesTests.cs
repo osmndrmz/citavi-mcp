@@ -52,7 +52,7 @@ namespace CitaviMcp.AddOn.Tests
 
             var server = new McpServer(dispatcher: null, config: new BridgeConfig());
             var with = server.ToolList(Rules).Where(t => ((string)t["description"]).Contains(Rules)).Select(t => (string)t["name"]).ToList();
-            Assert.Equal(new[] { "citavi_create_knowledge_item", "citavi_create_thought", "citavi_update_knowledge_item" }, with);
+            Assert.Equal(new[] { "citavi_create_knowledge_item", "citavi_create_thought", "citavi_import_pdf_annotations", "citavi_update_knowledge_item" }, with);
             Assert.False(server.ToolList(null).Any(t => ((string)t["description"]).Contains("binding note-taking rules")));
 
             foreach (var tool in server.ToolList(new string('ş', 5000)))

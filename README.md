@@ -2,9 +2,9 @@
 
 **citavi-mcp** connects [Citavi](https://www.citavi.com/) (Citavi 6 / Citavi 7 on Windows) directly to AI assistants via the [Model Context Protocol (MCP)](https://modelcontextprotocol.io/) — **with zero Python or Node.js dependencies**.
 
-> **Citavi 6 / 7 (Windows)** · **.NET Framework 4.8** · **93 Native MCP Tools** · **8 Auto-Detected AI Clients** · **Local-Only `127.0.0.1` + Bearer Token**
+> **Citavi 6 / 7 (Windows)** · **.NET Framework 4.8** · **99 Native MCP Tools** · **8 Auto-Detected AI Clients** · **Local-Only `127.0.0.1` + Bearer Token**
 
-The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 93-tool MCP server in-process inside `Citavi.exe` (`http://127.0.0.1:8765/mcp`), paired with a ~12 KB standalone `.NET Framework 4.8` stdio shim (`citavi-mcp.exe`) for stdio-only clients such as Claude Desktop and a native **Tools > Citavi MCP** menu inside Citavi for one-click client registration.
+The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 99-tool MCP server in-process inside `Citavi.exe` (`http://127.0.0.1:8765/mcp`), paired with a ~12 KB standalone `.NET Framework 4.8` stdio shim (`citavi-mcp.exe`) for stdio-only clients such as Claude Desktop and a native **Tools > Citavi MCP** menu inside Citavi for one-click client registration.
 
 ## Key Features
 
@@ -36,7 +36,7 @@ The Citavi add-on (`CitaviMcp.AddOn.dll`) hosts the entire 93-tool MCP server in
 ┌────────────────────────────────────────┐
 │ Citavi.exe                             │
 │   └─ CitaviMcp.AddOn.dll (.NET 4.8)    │
-│        ├─ MCP Server (93 native tools) │
+│        ├─ MCP Server (99 native tools) │
 │        ├─ RPC Dispatcher (UI thread)   │
 │        └─ Tools > Citavi MCP menu      │
 └────────────────────────────────────────┘
@@ -68,7 +68,7 @@ Open any Citavi project and click **Tools > Citavi MCP** to inspect status, copy
 | **Windsurf** | stdio (`citavi-mcp.exe`) | `~/.codeium/windsurf/mcp_config.json` (`mcpServers.Citavi`) |
 | **Other MCP Clients** | Streamable HTTP / stdio | `http://127.0.0.1:8765/mcp` (`Bearer` token in `config.json`) or `citavi-mcp.exe` |
 
-## Available Tools (93 Tools)
+## Available Tools (99 Tools)
 
 For full parameter tables, types, defaults, enum values, and citation-rule notes for every tool, see **[docs/TOOLS.md](docs/TOOLS.md)**.
 
@@ -237,6 +237,17 @@ For full parameter tables, types, defaults, enum values, and citation-rule notes
 | [`citavi_find_members`](docs/TOOLS.md#citavi_find_members) | `Read-only` | Diagnostics: searches all Citavi types for properties/methods containing this name part. |
 | [`citavi_inspect_object`](docs/TOOLS.md#citavi_inspect_object) | `Read-only` | Diagnostics: shows the internal structure of a knowledge item (including links to PDF highlights) or of an attachment (including highlights). Used to develop the PDF highlighting feature. |
 
+### Parent Works, Attachment Care, Backup & PDF Markup (6)
+
+| Tool | Mode | Description |
+|---|---|---|
+| [`citavi_set_parent_reference`](docs/TOOLS.md#citavi_set_parent_reference) | `Write` | Puts a contribution into its parent work, e.g. a book chapter or encyclopedia article into its book. The contribution must have a type that allows a parent (e.g. Contribution). Omit parent_id to detach. |
+| [`citavi_import_pdf_annotations`](docs/TOOLS.md#citavi_import_pdf_annotations) | `Write` | Turns highlights and underlines made in other PDF programs (stored in the PDF file) into direct quotations linked to the PDF. Starts as a dry run that only lists what it finds; show that list, then call again with dry_run=false. Existing quotations are skipped, and so are passages that break the citation rules. |
+| [`citavi_create_backup`](docs/TOOLS.md#citavi_create_backup) | `Write` | Creates a Citavi backup of a local project, e.g. before large changes. Holds the project database, not the attached files. |
+| [`citavi_remove_attachment`](docs/TOOLS.md#citavi_remove_attachment) | `Destructive (confirm=true)` | Removes an attachment and its PDF highlights from a reference. Citavi may delete a file it had copied into the project. |
+| [`citavi_rename_attachment`](docs/TOOLS.md#citavi_rename_attachment) | `Write` | Renames the file of an attachment. A linked file is renamed on disk too. The extension stays. |
+| [`citavi_render_references`](docs/TOOLS.md#citavi_render_references) | `Read-only` | Shows references formatted with the project's current citation style, without inserting anything into Word. |
+
 <!-- TOOLS-END -->
 
 ## Example Workflows
@@ -260,7 +271,7 @@ More examples in [docs/USAGE.md](docs/USAGE.md).
 ```text
 citavi-mcp/
 ├── addon/
-│   ├── src/CitaviMcp.AddOn/         # Citavi add-on (HTTP /mcp & /rpc, UI menu, 84 MCP tools)
+│   ├── src/CitaviMcp.AddOn/         # Citavi add-on (HTTP /mcp & /rpc, UI menu, 99 MCP tools)
 │   ├── src/CitaviMcp.Stdio/         # Standalone citavi-mcp.exe stdio-to-HTTP shim (.NET 4.8)
 │   ├── tests/CitaviMcp.AddOn.Tests/  # Zero-dependency C# unit test suite
 │   ├── ci-stubs/                    # Fake Citavi assemblies for CI compilation & testing
@@ -272,7 +283,7 @@ citavi-mcp/
 
 ## Documentation
 
-- [Tools Reference (93 Tools)](docs/TOOLS.md)
+- [Tools Reference (99 Tools)](docs/TOOLS.md)
 - [Usage Examples](docs/USAGE.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Installation Guide](docs/INSTALLATION.md)

@@ -81,6 +81,20 @@ namespace CitaviMcp.AddOn.Handlers
                 });
         }
 
+        /// <summary>Adds a direct quotation to a reference and fills it from the parameters.</summary>
+        internal static object CreateDirectQuotation(CitaviContext ctx, object reference, JObject p, out List<string> warnings)
+        {
+            var quotationType = Enum.Parse(Cv.RequireType("SwissAcademic.Citavi.QuotationType"), "DirectQuotation", true);
+            var kiType = Cv.RequireType("SwissAcademic.Citavi.KnowledgeItem");
+            var ki = Cv.CreateFirst(kiType, new[] { reference, quotationType }, new[] { reference });
+            if (Cv.Has(ki, "QuotationType") && !Equals(Cv.Get(ki, "QuotationType"), quotationType))
+                kiType.GetProperty("QuotationType")?.SetValue(ki, quotationType, null);
+
+            ki = Cv.AddTo(Cv.Get(reference, "Quotations"), ki);
+            warnings = Apply(ctx, ki, p);
+            return ki;
+        }
+
         internal static List<string> Apply(CitaviContext ctx, object ki, JObject p)
         {
             var warnings = new List<string>();

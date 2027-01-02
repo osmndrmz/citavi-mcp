@@ -7,7 +7,7 @@ Deployment instructions for IT administrators managing Citavi workstations witho
 `citavi-mcp` requires **only Windows (.NET Framework 4.8, built in) + Citavi 6 or 7** — zero Python, Node.js, or external services.
 
 The IT offline archive (`citavi-mcp-v<version>-it-bundle.zip`) contains:
-- `CitaviMcp.AddOn.dll` — Citavi add-on (84 native MCP tools + **Tools > Citavi MCP** menu)
+- `CitaviMcp.AddOn.dll` — Citavi add-on (99 native MCP tools + **Tools > Citavi MCP** menu)
 - `citavi-mcp.exe` — Standalone ~12 KB stdio shim for stdio MCP clients (Claude Desktop, etc.)
 - `it-install.ps1` — Offline installer script
 - `SHA256SUMS.txt` — Integrity checksums for both binaries

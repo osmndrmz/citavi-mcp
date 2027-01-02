@@ -1,4 +1,4 @@
-# MCP Tools Reference (93 Tools)
+# MCP Tools Reference (99 Tools)
 
 > Generated directly from `CitaviMcp.AddOn.dll` via [`scripts/generate-tools-doc.ps1`](../scripts/generate-tools-doc.ps1). Re-run after adding or modifying any tool.
 
@@ -27,6 +27,7 @@
 - [Cross-References & Saved Searches (6)](#cross-references--saved-searches-6)
 - [Project Lists & Citation Styles (7)](#project-lists--citation-styles-7)
 - [Import, Export, Project Merge & API Diagnostics (7)](#import-export-project-merge--api-diagnostics-7)
+- [Parent Works, Attachment Care, Backup & PDF Markup (6)](#parent-works-attachment-care-backup--pdf-markup-6)
 
 ---
 
@@ -525,6 +526,7 @@ Without page_range, the printed page number of the passage is entered.
 | `highlight_in_pdf` | `boolean` | No | `false` | True = highlight the passage in the reference's PDF and link it to the knowledge item |
 | `pdf_search_text` | `string` | No | — | Text to highlight in the PDF if it differs from the quotation text (e.g. when abridged) |
 | `pdf_page` | `integer` | No | — | Page in the PDF (PDF page number) to narrow the search |
+| `location_id` | `string` | No | — | Attachment (locationId from citavi_list_attachments, or the locationId part of a citavi_search_fulltext chunkId) for references with several PDFs, e.g. one per volume. Default: the first PDF. |
 | `groups` | `string[]` | No | — | — |
 | `citability_override` | `string` | No | — | Only with the user's explicit approval: reason why a passage flagged as not citable is created anyway. Otherwise leave empty. |
 | `if_highlight_fails` | `string` | No | `abort` | When highlight_in_pdf=true and the text is not found in the PDF text layer (common on scans with a sidecar): abort (default, creates nothing) or create_without (creates the item with the sidecar's page range and a warning). Allowed: `abort` \| `create_without`. |
@@ -596,6 +598,7 @@ Text of a reference's PDF, page by page (from a matching fulltext sidecar if pre
 | `reference_id` | `string` | Yes | — | — |
 | `from_page` | `integer` | No | `1` | PDF page Minimum: 1. |
 | `to_page` | `integer` | No | `0` | PDF page, 0 = to the end Minimum: 0. |
+| `location_id` | `string` | No | — | Attachment (locationId from citavi_list_attachments, or the locationId part of a citavi_search_fulltext chunkId) for references with several PDFs, e.g. one per volume. Can also be passed as "<id>/<locationId>" in the id parameter. Default: the first PDF. |
 
 ### `citavi_check_citability`
 
@@ -608,6 +611,7 @@ Checks a passage against the citation rules (using the fulltext sidecar if prese
 | `reference_id` | `string` | Yes | — | — |
 | `passage` | `string` | Yes | — | Exact wording of the passage in the PDF |
 | `pdf_page` | `integer` | No | — | — |
+| `location_id` | `string` | No | — | Attachment (locationId from citavi_list_attachments, or the locationId part of a citavi_search_fulltext chunkId) for references with several PDFs, e.g. one per volume. Can also be passed as "<id>/<locationId>" in the id parameter. Default: the first PDF. |
 
 ### `citavi_find_text_in_pdf`
 
@@ -621,6 +625,7 @@ Searches text in a reference's PDF (or matching fulltext sidecar) and returns pa
 | `text` | `string` | Yes | — | — |
 | `page` | `integer` | No | — | — |
 | `limit` | `integer` | No | `20` | Range: 1..100. |
+| `location_id` | `string` | No | — | Attachment (locationId from citavi_list_attachments, or the locationId part of a citavi_search_fulltext chunkId) for references with several PDFs, e.g. one per volume. Can also be passed as "<id>/<locationId>" in the id parameter. Default: the first PDF. |
 
 ### `citavi_highlight_in_pdf`
 
@@ -635,6 +640,7 @@ Highlights the passage of an existing knowledge item in the PDF and links both (
 | `page` | `integer` | No | — | PDF page number to narrow the search |
 | `occurrence` | `integer` | No | `1` | Which match, if the text occurs several times Minimum: 1. |
 | `color` | `string` | No | — | Color as #RRGGBB (omit to use highlightColors / defaultHighlightColor from config.json, default yellow) |
+| `location_id` | `string` | No | — | Attachment (locationId from citavi_list_attachments, or the locationId part of a citavi_search_fulltext chunkId) for references with several PDFs, e.g. one per volume. Can also be passed as "<id>/<locationId>" in the id parameter. Default: the first PDF. |
 
 ### `citavi_attach_file`
 
@@ -723,7 +729,7 @@ Ranked fulltext passage search across indexed PDFs, sidecars, knowledge items, a
 |---|---|---|---|---|
 | `query` | `string` | No | — | Search query |
 | `queries` | `string[]` | No | — | Optional query variants or translations across the project's languages |
-| `mode` | `string` | No | `auto` | auto = words and meaning combined where available; semantic = meaning only One of: `auto`, `lexical`, `semantic`. |
+| `mode` | `string` | No | `auto` | auto = words and meaning combined where available; semantic = meaning only Allowed: `auto` \| `lexical` \| `semantic`. |
 | `reference_ids` | `string[]` | No | — | — |
 | `category` | `string` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
 | `keywords` | `string[]` | No | — | — |
@@ -1238,4 +1244,77 @@ Diagnostics: shows the internal structure of a knowledge item (including links t
 | `knowledge_item_id` | `string` | No | — | — |
 | `location_id` | `string` | No | — | locationId of an attachment from citavi_list_attachments |
 | `depth` | `integer` | No | `3` | Range: 1..5. |
+
+---
+
+## Parent Works, Attachment Care, Backup & PDF Markup (6)
+
+### `citavi_set_parent_reference`
+
+**Mode:** `Write`
+
+Puts a contribution into its parent work, e.g. a book chapter or encyclopedia article into its book. The contribution must have a type that allows a parent (e.g. Contribution). Omit parent_id to detach.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | Yes | — | The part (chapter, article) |
+| `parent_id` | `string` | No | — | The work that contains it; omit to detach |
+
+### `citavi_import_pdf_annotations`
+
+**Mode:** `Write`
+
+Turns highlights and underlines made in other PDF programs (stored in the PDF file) into direct quotations linked to the PDF. Starts as a dry run that only lists what it finds; show that list, then call again with dry_run=false. Existing quotations are skipped, and so are passages that break the citation rules.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | Yes | — | — |
+| `location_id` | `string` | No | — | Attachment for references with several PDFs. Default: the first PDF. |
+| `dry_run` | `boolean` | No | `true` | Only list, create nothing |
+| `categories` | `string[]` | No | — | Category path, levels separated by ">", e.g. "Chapter 2 > Methods" |
+| `include_uncitable` | `boolean` | No | `false` | Also import passages that break the citation rules; only if the user asks |
+
+### `citavi_create_backup`
+
+**Mode:** `Write`
+
+Creates a Citavi backup of a local project, e.g. before large changes. Holds the project database, not the attached files.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `folder` | `string` | No | — | Target folder. Default: 'citavi-mcp backups' in Documents (the last 10 are kept). |
+
+### `citavi_remove_attachment`
+
+**Mode:** `Destructive (confirm=true)`
+
+Removes an attachment and its PDF highlights from a reference. Citavi may delete a file it had copied into the project.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | Yes | — | — |
+| `location_id` | `string` | Yes | — | locationId from citavi_list_attachments |
+| `confirm` | `boolean` | No | `false` | Set to true only after the user has explicitly agreed. Nothing happens without true. |
+
+### `citavi_rename_attachment`
+
+**Mode:** `Write`
+
+Renames the file of an attachment. A linked file is renamed on disk too. The extension stays.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_id` | `string` | Yes | — | — |
+| `location_id` | `string` | Yes | — | locationId from citavi_list_attachments |
+| `file_name` | `string` | Yes | — | New file name without folders |
+
+### `citavi_render_references`
+
+**Mode:** `Read-only`
+
+Shows references formatted with the project's current citation style, without inserting anything into Word.
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `reference_ids` | `string[]` | Yes | — | 1 to 50 references |
 

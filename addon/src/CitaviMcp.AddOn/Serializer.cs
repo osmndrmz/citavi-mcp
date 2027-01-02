@@ -87,6 +87,8 @@ namespace CitaviMcp.AddOn
                 if (v != null && !v.StartsWith("KnowledgeItem_Mirroring:", StringComparison.Ordinal)) fields[f] = v;
             }
             d["fields"] = fields;
+            var parent = Cv.Get(r, "ParentReference");
+            d["parentReference"] = parent == null ? null : ReferenceSummary(parent);
             d["editors"] = Persons(Cv.Get(r, "Editors"));
             d["organizations"] = Cv.Items(Cv.Get(r, "Organizations")).Select(x => Cv.GetString(x, "FullName") ?? Cv.GetString(x, "LastName")).Where(x => x != null).ToList();
             d["translators"] = Persons(Cv.Get(r, "Translators"));

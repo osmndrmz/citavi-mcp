@@ -22,7 +22,7 @@ namespace CitaviMcp.AddOn
         internal const int DescriptionLimit = 1200;
 
         private static readonly string[] NoteTools =
-            { "citavi_create_knowledge_item", "citavi_update_knowledge_item", "citavi_create_thought" };
+            { "citavi_create_knowledge_item", "citavi_update_knowledge_item", "citavi_create_thought", "citavi_import_pdf_annotations" };
 
         /// <summary>The current rules, or null when there are none.</summary>
         public static string Read()

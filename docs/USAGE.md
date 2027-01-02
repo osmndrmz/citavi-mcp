@@ -2,7 +2,7 @@
 
 Once Citavi is open and connected to your AI client via **Tools > Citavi MCP**, you can talk to your Citavi library in natural language.
 
-> Looking for exact tool parameters, defaults, and modes? See the full **[MCP Tools Reference (84 Tools)](TOOLS.md)**.
+> Looking for exact tool parameters, defaults, and modes? See the full **[MCP Tools Reference (99 Tools)](TOOLS.md)**.
 
 ## Quick menu actions inside Citavi
 
